@@ -715,6 +715,24 @@
                         </div>
                     </div>
 
+                    <div class="denge-bar-wrap py-2 px-3 mb-3">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small">
+                            <div class="d-flex flex-wrap gap-2">
+                                <span class="kpi-sub-pill">Aidat Geliri: <strong class="text-success">+@Model.TahminiGerceklesenAylikGelir.ToString("N2", tr) @tl</strong></span>
+                                <span class="kpi-sub-pill">Sabit Giderler: <strong class="text-danger">-@Model.AylikSabitGiderToplami.ToString("N2", tr) @tl</strong></span>
+                            </div>
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" id="simEkstraDahil" checked />
+                                <label class="form-check-label small" for="simEkstraDahil">
+                                    Ort. Ekstra Gideri Düş (-@Model.AylikOrtEkstraGider.ToString("N2", tr) @tl)
+                                </label>
+                            </div>
+                        </div>
+                        <div class="small text-muted mt-1">
+                            Simülasyonda kullanılan aylık net akış: <strong id="simAylikNetGosterge">-</strong>
+                        </div>
+                    </div>
+
                     <div id="simYorumKutusu" class="alert alert-info py-2 px-3 small rounded-3 mb-3"></div>
                     <div id="chartSimulasyon" style="min-height: 230px;"></div>
                 </div>
@@ -784,8 +802,9 @@
             guncelKasa: @Model.GuncelKasa.ToString(System.Globalization.CultureInfo.InvariantCulture),
             aidatKasa: @Model.GuncelAidatKasasi.ToString(System.Globalization.CultureInfo.InvariantCulture),
             demirbasKasa: @Model.GuncelDemirbasKasasi.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            aylikNet: @Model.AylikNetOngoru.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            aylikGelir: @Model.TahminiGerceklesenAylikGelir.ToString(System.Globalization.CultureInfo.InvariantCulture),
             aylikSabit: @Model.AylikSabitGiderToplami.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            aylikEkstra: @Model.AylikOrtEkstraGider.ToString(System.Globalization.CultureInfo.InvariantCulture),
             daireSayisi: @Model.OdemeYapacakDaireSayisi
         };
         var simChart = null;
@@ -1005,10 +1024,18 @@
             var elTaksit = document.getElementById('simTaksitSayisi');
             var elTaksitWrap = document.getElementById('simTaksitWrap');
             var elEk = document.getElementById('simDaireBasiEk');
+            var elEkstraDahil = document.getElementById('simEkstraDahil');
+            var elNetGosterge = document.getElementById('simAylikNetGosterge');
             var elYorum = document.getElementById('simYorumKutusu');
 
             function guncelleSimulasyon() {
                 if (!elToplam) return;
+                var ekstraDahil = elEkstraDahil ? elEkstraDahil.checked : true;
+                var aylikNet = simVeri.aylikGelir - simVeri.aylikSabit - (ekstraDahil ? simVeri.aylikEkstra : 0);
+                if (elNetGosterge) {
+                    elNetGosterge.textContent = (aylikNet >= 0 ? '+' : '') + formatTL(aylikNet) + ' / ay';
+                    elNetGosterge.className = aylikNet >= 0 ? 'text-success' : 'text-danger';
+                }
                 var toplam = Math.max(0, parseFloat(elToplam.value) || 0);
                 var demirbasPay = Math.max(0, parseFloat(elDemirbas.value) || 0);
                 var aidatPay = Math.max(0, parseFloat(elAidat.value) || 0);
@@ -1040,8 +1067,8 @@
 
                 for (var i = 1; i <= ufuk; i++) {
                     aylarEtiket.push(i + '. Ay');
-                    bazKasa += simVeri.aylikNet;
-                    simAidatKasa += simVeri.aylikNet - (i <= taksit && tip === 'taksit' ? aylikTaksit : 0);
+                    bazKasa += aylikNet;
+                    simAidatKasa += aylikNet - (i <= taksit && tip === 'taksit' ? aylikTaksit : 0);
 
                     if (simAidatKasa < minAidatKasa) minAidatKasa = simAidatKasa;
                     if (simAidatKasa < 0 && eksiyeDustuguAy === -1) eksiyeDustuguAy = i;
@@ -1127,7 +1154,8 @@
                     elDemirbas.value = Math.max(0, t - a);
                     guncelleSimulasyon();
                 });
-                [elTip, elTaksit, elEk].forEach(function (el) {
+                [elTip, elTaksit, elEk, elEkstraDahil].forEach(function (el) {
+                    if (!el) return;
                     el.addEventListener('input', guncelleSimulasyon);
                     el.addEventListener('change', guncelleSimulasyon);
                 });

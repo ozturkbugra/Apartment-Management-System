@@ -135,7 +135,7 @@ Bunlara yazılmaz; join'li/özet verileri hazır sunarlar (ör. `KullanicilarVie
 | **TopluMakbuz** | Bir daire için seçili aidat/eklerden toplu makbuz üretimi |
 | **Raporlar** | Her raporun ekran + `*PDF` aksiyonu: GelirGider, DetayliGelirGider, DenetciRaporu, TureGoreGiderler, **YillikTureGoreGiderler**, DevirBakiyeleri, TureGoreGelirGiderTarihBazli, EnSadikOdeyenler, **FinansalRiskAnalizi** |
 | **Daire** | Sakin (kiracı) tarafı: giriş + kendi makbuzlarını görüntüleme |
-| **Ayarlar** | Bina ayarları: `AyarlariGuncelle` `Binalar` üzerindeki bit bayraklarını (MakbuzOnayKaldir, YoneticiAidatEkleme) JSON ile açar/kapatır |
+| **Ayarlar** | Bina ayarları: `AyarlariGuncelle` `Binalar` üzerindeki bit bayraklarını (MakbuzOnayKaldir, YoneticiAidatEkleme) JSON ile açar/kapatır; yönetici Google Authenticator 2FA yönetimi (`IkiAdimAktiflestir`, `IkiAdimYedekYenile`, `IkiAdimKapat`) |
 | **MobilApi** | Tek `[HttpPost] GetBorcluDaireler` JSON ucu; auth = **sabit paylaşılan şifre** (`bugraozturk1905`), cookie/session değil |
 
 ---
@@ -143,7 +143,7 @@ Bunlara yazılmaz; join'li/özet verileri hazır sunarlar (ör. `KullanicilarVie
 ## 5. Kimlik Doğrulama Modeli (ÜÇ ayrı şema)
 
 1. **Yönetici uygulaması** (AnaSayfa, Ayarlar, Makbuz, Raporlar, TopluMakbuz) — **cookie tabanlı**.
-   `AnaSayfa.Login`, `KullanicilarView`'e karşı doğrular (parola `Crypto.Hash(Parola,"MD5")`), sonra **şifresiz `KullaniciBilgileri` HttpCookie**'sine KullaniciID, BinaID, BinaAdi, KullaniciAdi, Parola, LisansTarih vb. yazar. Alt kod `Request.Cookies["KullaniciBilgileri"].Values["BinaID"]` okuyarak tüm sorguları binaya göre daraltır. Cookie 1 gün (beni hatırla: 365 gün).
+   `AnaSayfa.Login`, `KullanicilarView`'e karşı doğrular (parola `Crypto.Hash(Parola,"MD5")`), sonra **şifresiz `KullaniciBilgileri` HttpCookie**'sine KullaniciID, BinaID, BinaAdi, KullaniciAdi, Parola, LisansTarih vb. yazar. Alt kod `Request.Cookies["KullaniciBilgileri"].Values["BinaID"]` okuyarak tüm sorguları binaya göre daraltır. Cookie 1 gün (beni hatırla: 365 gün). `LoginRateLimiter` + Google Authenticator 2FA (`LoginDogrula` / `Ayarlar` 2FA aksiyonları) + `SifremiUnuttum`/`SifreYenile` destekli.
 2. **Admin paneli** (AdminController) — **Session tabanlı**. `Admin.Login`, `Kullanicilar`'ı `Yetki=="1"` ile kontrol eder ve `Session["AdminID"]` / `Session["KullaniciAdi"]` atar. Google Authenticator 2FA + rate limit destekli.
 3. **MobilApi** — sabit şifre (yukarıda).
 
@@ -207,9 +207,13 @@ Bunlar merkezi değildir — ihtiyaç duyan her controller'a kopyalanmıştır. 
 
 **Borçlu Daireler (`BorcluDaireler` - AnaSayfa):** Borcu olan daireleri (`Borc > 0`) açık aidat ve ek (demirbaş) kayıtlarıyla eşleştirerek geciken ay sayısı ve dönem bazında listeler. Model olarak salt-okunur DTO `Models/BorcluDaireListe.cs` kullanılır. Üst filtre sekmeleri (**Tüm Borçlular**, **1 Aydan Fazla Borcu Olanlar (Kritik)**, **Yalnızca 1 Ay Borcu Olanlar**) ile anında filtrelenebilir. Eşlik eden `BorcluDairelerPDF` ve `BorcluDairelerExcel` aksiyonları da `?filtre=coklu` parametresiyle seçili filtreye göre filtrelenmiş PDF ve Excel çıktısı üretir. WhatsApp hatırlatma butonunda geciken ay sayısı mesaj metnine otomatik yansıtılır.
 
-**Finansal & Risk Analizi (`FinansalRiskAnalizi` — Raporlar):** Yıl seçmeli (`int? yil`) grafikli (ApexCharts) gelir-gider ve risk analiz ekranıdır; DTO olarak `Models/FinansalRiskAnalizViewModel.cs`, görünüm olarak `Views/Raporlar/FinansalRiskAnalizi.cshtml` kullanılır (`html.dark-mode` uyumlu, `.analiz-card` / `.risk-kpi-card` kart düzeni).
+**En Sadık Ödeyenler (`EnSadikOdeyenler` / `*PDF` / `*Excel` — Raporlar):** Seçilen yıl için dairelerin aidat ödeme disiplinini ve hızını puanlayarak sıralar; salt-okunur DTO `Models/SadikOdeyenListe.cs` kullanılır. Yıllık peşin ödeyenler ayrı değerlendirilir; PDF (iTextSharp) ve Excel (ClosedXML) çıktısı üretir.
+
+**Finansal & Risk Analizi (`FinansalRiskAnalizi` / `TarihBazliKasaGetir` — Raporlar):** Yıl seçmeli (`int? yil`) grafikli (ApexCharts) gelir-gider ve risk analiz ekranıdır; DTO olarak `Models/FinansalRiskAnalizViewModel.cs`, görünüm olarak `Views/Raporlar/FinansalRiskAnalizi.cshtml` kullanılır (`html.dark-mode` uyumlu, `.analiz-card` / `.risk-kpi-card` kart düzeni). Tüm tutarlar kuruşlu (`N2` / `formatTL` 2 ondalık) gösterilir.
 - **Sabit vs Ekstra Gider ayrımı (3 kademeli):** (1) `Gider.SabitGiderID` bağlı olanlar, (2) `SabitGiderID` boşsa ay/genel kelimeler arındırılarak `SabitGider` şablonlarıyla birebir/içerme/kelime örtüşmesiyle eşleşenler (`BenzerSabitGiderBul`), (3) demirbaş dışı olup aynı `(GiderTuruID, GiderTutar)` ile birden fazla ayda tekrar edenler otomatik sabit gider sayılır (`OtomatikTespitMi=true`). Kalan tüm giderler tarih+kategori+açıklamayla ekstra gider zaman çizelgesine düşer.
 - **Gelir gideri karşılayacak mı? & Erken dönem önceki yıl desteği:** Ödeme yapacak daire × güncel birim aidat × gerçekleşen tahsilat oranı ile tahmini aylık gelir hesaplanır; aylık sabit gider + ortalama ekstra giderle kıyaslanıp 0–100 **Sağlık Skoru**, karşılama oranı ve kasa dayanım süresi (ay) üretilir. Yılın ilk 4 ayında (`buAy <= 4`) veya yeni yıl tahakkuku henüz azsa (`< 3` ay), birim aidat, tahsilat oranı, ekstra gider ortalaması ve tekrarlayan gider tespiti otomatik olarak bir önceki yılın (son 12 ay) verileriyle desteklenir (`ProjeksiyonKaynakNotu`).
+- **Planlanan Harcama & Taksit Simülatörü:** Veritabanına yazmadan anlık JS simülasyonu yapar. Planlanan ödeme tutarı **Demirbaş Kasası (`GuncelDemirbasKasasi`)** ve **Aidat Kasası (`GuncelAidatKasasi`)** arasında bölüştürülür; peşin veya `2–24` taksit + opsiyonel daire başı ek demirbaş ile kasanın karşılayıp karşılamadığı yorumlanır ve karşılaştırmalı ApexCharts çizgi grafiği çizilir.
+- **Belirli Tarihteki Kasa Sorgulama (`TarihBazliKasaGetir` / `TarihliKasaHesapla`):** Seçilen tarihin ayı (veya en yakın önceki `Kasa` devir satırı; yoksa `AcilisBakiye`) baz alınarak yalnızca dönem başından seçilen tarihe kadar olan `MakbuzSatir`, `Tahsilat` ve `Gider` hareketleri toplanır; hızlı şekilde Toplam Kasa, Aidat Kasası ve Demirbaş Kasası döndürülür.
 - **Grafikler & Risk Tabloları:** Aylık Gelir vs Sabit & Ekstra Gider + Net Fark (kombine), Kasa Devir Bakiyesi Seyri (alan), Gider Türü Dağılımı (10 renkli donut, orta toplam etiketli), Daire Borç Yaşlandırma (`Borçsuz`, `1 Ay`, `2-3 Ay`, `4+ Ay`), Sabit Giderler kart listesi ve En Yüksek Riskli İlk 10 Daire (`DaireOdemeDurumu` linkli). Menü: **Raporlar → Finansal & Risk Analizi**.
 
 ---
