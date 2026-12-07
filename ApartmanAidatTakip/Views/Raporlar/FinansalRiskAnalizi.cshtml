@@ -1,0 +1,865 @@
+﻿@model ApartmanAidatTakip.Models.FinansalRiskAnalizViewModel
+@using Newtonsoft.Json
+@{
+    ViewBag.Title = "Finansal & Risk Analizi";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    string tl = "₺";
+    var tr = new System.Globalization.CultureInfo("tr-TR");
+    string aylikJson = JsonConvert.SerializeObject(Model.AylikVeriler);
+    string turDagilimJson = JsonConvert.SerializeObject(Model.GiderTurDagilimi);
+}
+
+<style>
+    .risk-kpi-card {
+        border-radius: 16px;
+        border: 1px solid rgba(0, 0, 0, 0.06);
+        border-top: 4px solid transparent;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+        position: relative;
+        overflow: hidden;
+        transition: transform 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .risk-kpi-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 10px 24px rgba(0, 0, 0, 0.08);
+    }
+
+    .kpi-accent-success { border-top-color: #198754; }
+    .kpi-accent-danger  { border-top-color: #dc3545; }
+    .kpi-accent-primary { border-top-color: #4f46e5; }
+    .kpi-accent-warning { border-top-color: #f59e0b; }
+
+    .kpi-bg-watermark {
+        position: absolute;
+        right: -10px;
+        bottom: -14px;
+        font-size: 5rem;
+        opacity: 0.06;
+        pointer-events: none;
+        transform: rotate(-12deg);
+    }
+
+    .risk-icon-box {
+        width: 48px;
+        height: 48px;
+        border-radius: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.4rem;
+        flex-shrink: 0;
+    }
+
+    .risk-metric-label {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+        color: #6c757d;
+        font-weight: 700;
+        margin-bottom: 2px;
+    }
+
+    .risk-metric-value {
+        font-size: 1.42rem;
+        font-weight: 700;
+        line-height: 1.25;
+        margin-bottom: 4px;
+    }
+
+    .kpi-sub-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        font-size: 0.76rem;
+    }
+
+    .kpi-sub-pill {
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: rgba(0, 0, 0, 0.045);
+        font-weight: 500;
+    }
+
+    .analiz-card {
+        border-radius: 16px;
+        border: 1px solid rgba(0, 0, 0, 0.06);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.04);
+    }
+
+    .analiz-card-header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        padding-bottom: 0.75rem;
+        margin-bottom: 0.9rem;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+    }
+
+    .analiz-title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .analiz-title-icon {
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1rem;
+        flex-shrink: 0;
+    }
+
+    .mini-stat-box {
+        border-radius: 12px;
+        border: 1px solid rgba(0, 0, 0, 0.07);
+        padding: 0.75rem 0.9rem;
+        background: rgba(0, 0, 0, 0.015);
+        height: 100%;
+    }
+
+    .mini-stat-label {
+        font-size: 0.76rem;
+        color: #6c757d;
+        font-weight: 600;
+        margin-bottom: 3px;
+    }
+
+    .mini-stat-val {
+        font-size: 1.05rem;
+        font-weight: 700;
+    }
+
+    .denge-bar-wrap {
+        border-radius: 12px;
+        border: 1px solid rgba(0, 0, 0, 0.07);
+        padding: 0.85rem 1rem;
+        margin-bottom: 0.85rem;
+    }
+
+    .sabit-item-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding: 0.65rem 0.85rem;
+        border-radius: 12px;
+        border: 1px solid rgba(0, 0, 0, 0.06);
+        margin-bottom: 0.55rem;
+        transition: background-color 0.15s ease;
+    }
+
+    .sabit-item-row:last-child {
+        margin-bottom: 0;
+    }
+
+    .sabit-item-row:hover {
+        background-color: rgba(0, 0, 0, 0.02);
+    }
+
+    .chart-box {
+        min-height: 320px;
+    }
+
+    .chart-box-sm {
+        min-height: 280px;
+    }
+
+    html.dark-mode .risk-kpi-card,
+    html.dark-mode .analiz-card {
+        background: var(--dm-surface) !important;
+        border-color: var(--dm-border) !important;
+        color: var(--dm-text) !important;
+    }
+
+    html.dark-mode .analiz-card-header {
+        border-bottom-color: var(--dm-border) !important;
+    }
+
+    html.dark-mode .risk-metric-label,
+    html.dark-mode .mini-stat-label {
+        color: var(--dm-muted) !important;
+    }
+
+    html.dark-mode .kpi-sub-pill {
+        background: var(--dm-surface-2) !important;
+        color: var(--dm-text) !important;
+    }
+
+    html.dark-mode .mini-stat-box,
+    html.dark-mode .denge-bar-wrap,
+    html.dark-mode .sabit-item-row {
+        background: var(--dm-surface-2) !important;
+        border-color: var(--dm-border) !important;
+        color: var(--dm-text) !important;
+    }
+
+    html.dark-mode .sabit-item-row:hover {
+        background: rgba(109, 139, 255, 0.08) !important;
+    }
+
+    html.dark-mode .table-hover tbody tr:hover {
+        background-color: var(--dm-surface-2) !important;
+    }
+</style>
+
+<div class="pagetitle d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1>Finansal &amp; Risk Analizi</h1>
+        <nav>
+            <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a href="/AnaSayfa/Index">Ana Sayfa</a></li>
+                <li class="breadcrumb-item">Raporlar</li>
+                <li class="breadcrumb-item active">Finansal &amp; Risk Analizi (@Model.SeciliYil)</li>
+            </ol>
+        </nav>
+    </div>
+
+    <form method="get" action="/Raporlar/FinansalRiskAnalizi" class="d-flex align-items-center gap-2">
+        <label for="yilSec" class="form-label mb-0 fw-semibold small">Yıl:</label>
+        <select id="yilSec" name="yil" class="form-select form-select-sm" onchange="this.form.submit()">
+            @foreach (var y in Model.Yillar)
+            {
+                <option value="@y" @(y == Model.SeciliYil ? "selected" : "")>@y</option>
+            }
+        </select>
+    </form>
+</div>
+
+<section class="section">
+    <!-- ÜST KPI KARTLARI -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="card risk-kpi-card kpi-accent-success h-100 mb-0">
+                <i class="bi bi-graph-up-arrow kpi-bg-watermark text-success"></i>
+                <div class="card-body p-3 d-flex align-items-start gap-3">
+                    <div class="risk-icon-box bg-success bg-opacity-10 text-success">
+                        <i class="bi bi-arrow-down-left-circle"></i>
+                    </div>
+                    <div class="w-100">
+                        <div class="risk-metric-label">@Model.SeciliYil Toplam Gelir</div>
+                        <div class="risk-metric-value text-success">@Model.YillikToplamGelir.ToString("N2", tr) @tl</div>
+                        <div class="kpi-sub-pills">
+                            <span class="kpi-sub-pill">Aidat: @Model.YillikAidatGelir.ToString("N0", tr) @tl</span>
+                            <span class="kpi-sub-pill">Ek: @Model.YillikDemirbasGelir.ToString("N0", tr) @tl</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="card risk-kpi-card kpi-accent-danger h-100 mb-0">
+                <i class="bi bi-graph-down-arrow kpi-bg-watermark text-danger"></i>
+                <div class="card-body p-3 d-flex align-items-start gap-3">
+                    <div class="risk-icon-box bg-danger bg-opacity-10 text-danger">
+                        <i class="bi bi-arrow-up-right-circle"></i>
+                    </div>
+                    <div class="w-100">
+                        <div class="risk-metric-label">@Model.SeciliYil Toplam Gider</div>
+                        <div class="risk-metric-value text-danger">@Model.YillikToplamGider.ToString("N2", tr) @tl</div>
+                        <div class="kpi-sub-pills">
+                            <span class="kpi-sub-pill">Sabit: @Model.YillikSabitGider.ToString("N0", tr) @tl</span>
+                            <span class="kpi-sub-pill">Ekstra: @Model.YillikEkstraGider.ToString("N0", tr) @tl</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="card risk-kpi-card kpi-accent-primary h-100 mb-0">
+                <i class="bi bi-safe2 kpi-bg-watermark text-primary"></i>
+                <div class="card-body p-3 d-flex align-items-start gap-3">
+                    <div class="risk-icon-box bg-primary bg-opacity-10 text-primary">
+                        <i class="bi bi-wallet2"></i>
+                    </div>
+                    <div class="w-100">
+                        <div class="risk-metric-label">Güncel Kasa</div>
+                        <div class="risk-metric-value @(Model.GuncelKasa >= 0 ? "text-primary" : "text-danger")">@Model.GuncelKasa.ToString("N2", tr) @tl</div>
+                        <div class="kpi-sub-pills">
+                            <span class="kpi-sub-pill">Sabit dayanım: <strong>@Model.KasaSabitGiderAy.ToString("0.0", tr) ay</strong></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-sm-6 col-xl-3">
+            <div class="card risk-kpi-card kpi-accent-warning h-100 mb-0">
+                <i class="bi bi-people kpi-bg-watermark text-warning"></i>
+                <div class="card-body p-3 d-flex align-items-start gap-3">
+                    <div class="risk-icon-box bg-warning bg-opacity-10 text-warning">
+                        <i class="bi bi-exclamation-triangle"></i>
+                    </div>
+                    <div class="w-100">
+                        <div class="risk-metric-label">Açık Daire Alacağı</div>
+                        <div class="risk-metric-value text-warning">@Model.ToplamAcikAlacak.ToString("N2", tr) @tl</div>
+                        <div class="kpi-sub-pills">
+                            <span class="kpi-sub-pill">Tahsilat: <strong>%@Model.TahsilatOraniYuzde.ToString("0.0", tr)</strong></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- RİSK SKORU & "GELİR GİDERİ KARŞILAYACAK MI?" PROJEKSİYONU -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-5">
+            <div class="card analiz-card h-100 mb-0">
+                <div class="card-body p-3">
+                    <div class="analiz-card-header">
+                        <div class="analiz-title-wrap">
+                            <span class="analiz-title-icon bg-@Model.RiskRenk bg-opacity-10 text-@Model.RiskRenk">
+                                <i class="bi bi-speedometer2"></i>
+                            </span>
+                            <h5 class="card-title mb-0 p-0">Finansal Sağlık &amp; Risk Skoru</h5>
+                        </div>
+                        <span class="badge bg-@Model.RiskRenk bg-opacity-10 text-@Model.RiskRenk px-3 py-2 rounded-pill">
+                            @Model.RiskSeviyesi
+                        </span>
+                    </div>
+                    <div id="chartRiskSkoru" class="chart-box-sm"></div>
+                    <div class="alert alert-@Model.RiskRenk mb-0 py-2 px-3 small rounded-3">
+                        <i class="bi bi-shield-check me-1"></i> @Model.RiskOzetMesaji
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-7">
+            <div class="card analiz-card h-100 mb-0">
+                <div class="card-body p-3">
+                    <div class="analiz-card-header">
+                        <div class="analiz-title-wrap">
+                            <span class="analiz-title-icon bg-primary bg-opacity-10 text-primary">
+                                <i class="bi bi-calculator"></i>
+                            </span>
+                            <div>
+                                <h5 class="card-title mb-0 p-0">Gelir Gideri Karşılayacak mı? (Aylık Projeksiyon)</h5>
+                                <small class="text-muted">@Model.ProjeksiyonKaynakNotu</small>
+                            </div>
+                        </div>
+                        <span class="badge rounded-pill px-3 py-2 @(Model.AylikNetOngoru >= 0 ? "bg-success bg-opacity-10 text-success" : "bg-danger bg-opacity-10 text-danger")">
+                            @(Model.AylikNetOngoru >= 0 ? "Aylık Fazla" : "Aylık Açık"): @Model.AylikNetOngoru.ToString("N2", tr) @tl
+                        </span>
+                    </div>
+
+                    @{
+                        int barPct = (int)Math.Max(0, Math.Min(100, Math.Round(Model.TumGiderKarsilamaYuzde)));
+                        string barClass = Model.TumGiderKarsilamaYuzde >= 100 ? "bg-success" : (Model.TumGiderKarsilamaYuzde >= 85 ? "bg-warning" : "bg-danger");
+                    }
+                    <div class="denge-bar-wrap">
+                        <div class="d-flex justify-content-between align-items-center small mb-1">
+                            <span>Tahmini Gelir / Toplam Gider Karşılama Gücü</span>
+                            <strong class="@(Model.TumGiderKarsilamaYuzde >= 100 ? "text-success" : (Model.TumGiderKarsilamaYuzde >= 85 ? "text-warning" : "text-danger"))">
+                                %@Model.TumGiderKarsilamaYuzde.ToString("0.0", tr)
+                            </strong>
+                        </div>
+                        <div class="progress" style="height: 10px;">
+                            <div class="progress-bar @barClass" role="progressbar" style="width: @barPct%"></div>
+                        </div>
+                        <div class="d-flex justify-content-between small text-muted mt-1">
+                            <span>Tahmini Gelir: <strong class="text-success">@Model.TahminiGerceklesenAylikGelir.ToString("N0", tr) @tl</strong></span>
+                            <span>Tahmini Gider: <strong class="text-danger">@Model.AylikTahminiToplamGider.ToString("N0", tr) @tl</strong></span>
+                        </div>
+                    </div>
+
+                    <div class="row g-2">
+                        <div class="col-6 col-md-3">
+                            <div class="mini-stat-box">
+                                <div class="mini-stat-label">Beklenen Aidat</div>
+                                <div class="mini-stat-val">@Model.BeklenenAylikAidatGeliri.ToString("N0", tr) @tl</div>
+                                <small class="text-muted">@Model.OdemeYapacakDaireSayisi daire × @Model.BirimAylikAidat.ToString("N0", tr) @tl</small>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="mini-stat-box">
+                                <div class="mini-stat-label">Sabit Gider Yükü</div>
+                                <div class="mini-stat-val text-danger">@Model.AylikSabitGiderToplami.ToString("N0", tr) @tl</div>
+                                <small class="text-muted">@Model.SabitGiderler.Count kalem / ay</small>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="mini-stat-box">
+                                <div class="mini-stat-label">Ort. Ekstra Gider</div>
+                                <div class="mini-stat-val text-warning">@Model.AylikOrtEkstraGider.ToString("N0", tr) @tl</div>
+                                <small class="text-muted">@Model.SeciliYil aylık ort.</small>
+                            </div>
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <div class="mini-stat-box">
+                                <div class="mini-stat-label">Sabit Karşılama</div>
+                                <div class="mini-stat-val @(Model.SabitGiderKarsilamaYuzde >= 100 ? "text-success" : "text-danger")">%@Model.SabitGiderKarsilamaYuzde.ToString("0.0", tr)</div>
+                                <small class="text-muted">Tahsilat: %@Model.TahsilatOraniYuzde.ToString("0.0", tr)</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    @if (Model.AylikNetOngoru < 0 && Model.GuncelKasa > 0)
+                    {
+                        <div class="alert alert-danger mt-2 mb-0 py-2 px-3 small rounded-3">
+                            <i class="bi bi-hourglass-split me-1"></i>
+                            Bu açık hızıyla mevcut kasa (@Model.GuncelKasa.ToString("N0", tr) @tl) yaklaşık <strong>@Model.KasaAcikDayanimAy.ToString("0.0", tr) ay</strong> dayanabilir.
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- AYLIK GELİR VS SABİT & EKSTRA GİDER + KASA TRENDİ -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-xl-8">
+            <div class="card analiz-card h-100 mb-0">
+                <div class="card-body p-3">
+                    <div class="analiz-card-header">
+                        <div class="analiz-title-wrap">
+                            <span class="analiz-title-icon bg-success bg-opacity-10 text-success">
+                                <i class="bi bi-bar-chart-line"></i>
+                            </span>
+                            <h5 class="card-title mb-0 p-0">Aylık Gelir vs Sabit &amp; Ekstra Gider Analizi (@Model.SeciliYil)</h5>
+                        </div>
+                    </div>
+                    <div id="chartAylikGelirGider" class="chart-box"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-xl-4">
+            <div class="card analiz-card h-100 mb-0">
+                <div class="card-body p-3">
+                    <div class="analiz-card-header">
+                        <div class="analiz-title-wrap">
+                            <span class="analiz-title-icon bg-primary bg-opacity-10 text-primary">
+                                <i class="bi bi-cash-stack"></i>
+                            </span>
+                            <h5 class="card-title mb-0 p-0">Kasa Devir Bakiyesi Seyri</h5>
+                        </div>
+                    </div>
+                    <div id="chartKasaSeyri" class="chart-box"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- GİDER TÜRÜ DAĞILIMI & BORÇ YAŞLANDIRMA -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-6">
+            <div class="card analiz-card h-100 mb-0">
+                <div class="card-body p-3">
+                    <div class="analiz-card-header">
+                        <div class="analiz-title-wrap">
+                            <span class="analiz-title-icon bg-info bg-opacity-10 text-info">
+                                <i class="bi bi-pie-chart"></i>
+                            </span>
+                            <h5 class="card-title mb-0 p-0">Gider Türü Dağılımı (@Model.SeciliYil)</h5>
+                        </div>
+                    </div>
+                    <div id="chartGiderTurleri" class="chart-box-sm"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-lg-6">
+            <div class="card analiz-card h-100 mb-0">
+                <div class="card-body p-3">
+                    <div class="analiz-card-header">
+                        <div class="analiz-title-wrap">
+                            <span class="analiz-title-icon bg-warning bg-opacity-10 text-warning">
+                                <i class="bi bi-clock-history"></i>
+                            </span>
+                            <h5 class="card-title mb-0 p-0">Daire Borç Yaşlandırma (Risk Dağılımı)</h5>
+                        </div>
+                    </div>
+                    <div id="chartBorcYaslandirma" class="chart-box-sm"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SABİT GİDERLER & EN RİSKLİ DAİRELER -->
+    <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-6">
+            <div class="card analiz-card h-100 mb-0">
+                <div class="card-body p-3">
+                    <div class="analiz-card-header">
+                        <div class="analiz-title-wrap">
+                            <span class="analiz-title-icon bg-primary bg-opacity-10 text-primary">
+                                <i class="bi bi-arrow-repeat"></i>
+                            </span>
+                            <h5 class="card-title mb-0 p-0">Sabit Giderler Neler?</h5>
+                        </div>
+                        <a href="/AnaSayfa/Giderler" class="btn btn-sm btn-outline-primary rounded-pill px-3">Yönet</a>
+                    </div>
+                    @if (!Model.SabitGiderler.Any())
+                    {
+                        <div class="text-center text-muted py-4">Tanımlı veya tekrarlayan sabit gider bulunamadı.</div>
+                    }
+                    else
+                    {
+                        foreach (var s in Model.SabitGiderler)
+                        {
+                            <div class="sabit-item-row">
+                                <div>
+                                    <div class="fw-semibold">
+                                        @s.Aciklama
+                                        @if (s.OtomatikTespitMi)
+                                        {
+                                            <span class="badge bg-info bg-opacity-10 text-info ms-1" title="SabitGider şablonu olmadan birden fazla ayda aynı tutarla tekrarladığı için otomatik sabit gider sayıldı">Otomatik</span>
+                                        }
+                                    </div>
+                                    <div class="small text-muted d-flex flex-wrap gap-2 mt-1">
+                                        <span class="badge bg-secondary bg-opacity-10 text-secondary">@s.TurAdi</span>
+                                        <span>Vade: @(s.SonOdemeGunu.HasValue ? s.SonOdemeGunu.Value + ". gün" : "Belirsiz")</span>
+                                    </div>
+                                </div>
+                                <div class="text-end">
+                                    <div class="fw-bold">@s.Tutar.ToString("N2", tr) @tl</div>
+                                    @if (s.BuAyOdendiMi)
+                                    {
+                                        <span class="badge bg-success bg-opacity-10 text-success">Bu Ay Ödendi</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning bg-opacity-10 text-warning">Bu Ay Bekliyor</span>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-lg-6">
+            <div class="card analiz-card h-100 mb-0">
+                <div class="card-body p-3">
+                    <div class="analiz-card-header">
+                        <div class="analiz-title-wrap">
+                            <span class="analiz-title-icon bg-danger bg-opacity-10 text-danger">
+                                <i class="bi bi-person-exclamation"></i>
+                            </span>
+                            <h5 class="card-title mb-0 p-0">En Yüksek Riskli Daireler (İlk 10)</h5>
+                        </div>
+                        <a href="/AnaSayfa/BorcluDaireler" class="btn btn-sm btn-outline-danger rounded-pill px-3">Tüm Borçlular</a>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Daire</th>
+                                    <th>Sakin</th>
+                                    <th class="text-center">Geciken Ay</th>
+                                    <th>Son Ödeme</th>
+                                    <th class="text-end">Borç</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (!Model.RiskliDaireler.Any())
+                                {
+                                    <tr>
+                                        <td colspan="5" class="text-center text-success py-3">Borçlu daire bulunmuyor!</td>
+                                    </tr>
+                                }
+                                else
+                                {
+                                    foreach (var d in Model.RiskliDaireler)
+                                    {
+                                        string ayBadge = d.GecikenAySayisi >= 4 ? "danger" : (d.GecikenAySayisi >= 2 ? "warning" : "secondary");
+                                        <tr>
+                                            <td>
+                                                <a href="/AnaSayfa/DaireOdemeDurumu?DaireNo=@d.DaireNo" class="fw-bold text-decoration-none">
+                                                    No: @d.DaireNo
+                                                </a>
+                                            </td>
+                                            <td>@d.AdSoyad</td>
+                                            <td class="text-center">
+                                                <span class="badge bg-@ayBadge bg-opacity-10 text-@ayBadge">@d.GecikenAySayisi ay</span>
+                                            </td>
+                                            <td class="small text-muted">@(d.SonOdemeTarihi.HasValue ? d.SonOdemeTarihi.Value.ToString("dd.MM.yyyy") : "Kayıt yok")</td>
+                                            <td class="text-end fw-bold text-danger">@d.Borc.ToString("N2", tr) @tl</td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- EKSTRA / DEĞİŞKEN GİDERLER ZAMAN ÇİZELGESİ -->
+    <div class="card analiz-card mb-0">
+        <div class="card-body p-3">
+            <div class="analiz-card-header">
+                <div class="analiz-title-wrap">
+                    <span class="analiz-title-icon bg-danger bg-opacity-10 text-danger">
+                        <i class="bi bi-calendar-event"></i>
+                    </span>
+                    <div>
+                        <h5 class="card-title mb-0 p-0">Ekstra &amp; Değişken Giderler Ne Zaman Oldu? (@Model.SeciliYil)</h5>
+                        <small class="text-muted">Sabit gider dışındaki arıza, bakım, demirbaş ve tek seferlik harcamalar (@Model.EkstraGiderler.Count kayıt · Toplam @Model.YillikEkstraGider.ToString("N2", tr) @tl)</small>
+                    </div>
+                </div>
+                <input type="text" id="ekstraAra" class="form-control form-control-sm" style="max-width: 240px;" placeholder="Açıklama, ay veya tür ara..." />
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0" id="ekstraGiderTablo">
+                    <thead>
+                        <tr>
+                            <th>Tarih</th>
+                            <th>Dönem</th>
+                            <th>Kategori</th>
+                            <th>Açıklama</th>
+                            <th class="text-end">Tutar</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (!Model.EkstraGiderler.Any())
+                        {
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-3">@Model.SeciliYil yılında sabit gider dışında ekstra harcama kaydı yok.</td>
+                            </tr>
+                        }
+                        else
+                        {
+                            foreach (var e in Model.EkstraGiderler)
+                            {
+                                <tr data-search="@((e.AyAdi + " " + e.TurAdi + " " + e.Aciklama).ToLowerInvariant())">
+                                    <td class="text-nowrap">@(e.Tarih.HasValue ? e.Tarih.Value.ToString("dd.MM.yyyy") : "-")</td>
+                                    <td><span class="badge bg-primary bg-opacity-10 text-primary">@e.AyAdi</span></td>
+                                    <td>
+                                        <span class="badge @(e.DemirbasMi ? "bg-info bg-opacity-10 text-info" : "bg-secondary bg-opacity-10 text-secondary")">
+                                            @e.TurAdi @(e.DemirbasMi ? "(Demirbaş)" : "")
+                                        </span>
+                                    </td>
+                                    <td>@e.Aciklama</td>
+                                    <td class="text-end fw-semibold text-danger">@e.Tutar.ToString("N2", tr) @tl</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</section>
+
+<script>
+    (function () {
+        var aylikVeriler = @Html.Raw(aylikJson);
+        var giderTurleri = @Html.Raw(turDagilimJson);
+        var saglikSkoru = @Model.SaglikSkoru;
+        var borcYaslandirma = [
+            @Model.BorcsuzDaireSayisi,
+            @Model.BirAyBorcluSayisi,
+            @Model.IkiUcAyBorcluSayisi,
+            @Model.DortVeUstuBorcluSayisi
+        ];
+
+        function isDark() {
+            return document.documentElement.classList.contains('dark-mode');
+        }
+
+        function formatTL(val) {
+            return new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(val) + ' ₺';
+        }
+
+        var charts = [];
+
+        function renderCharts() {
+            charts.forEach(function (c) { try { c.destroy(); } catch (e) { } });
+            charts = [];
+
+            var dark = isDark();
+            var textColor = dark ? '#e4e6eb' : '#444444';
+            var mutedColor = dark ? '#9aa3b2' : '#6c757d';
+            var gridColor = dark ? '#2c3242' : '#e9ecef';
+
+            // 1. Risk Skoru Gauge
+            var riskColorHex = saglikSkoru >= 75 ? '#198754' : (saglikSkoru >= 50 ? '#fd7e14' : '#dc3545');
+            var cRisk = new ApexCharts(document.querySelector('#chartRiskSkoru'), {
+                series: [saglikSkoru],
+                chart: { type: 'radialBar', height: 260, background: 'transparent' },
+                plotOptions: {
+                    radialBar: {
+                        startAngle: -135,
+                        endAngle: 135,
+                        hollow: { size: '64%' },
+                        track: { background: gridColor },
+                        dataLabels: {
+                            name: { fontSize: '13px', color: mutedColor, offsetY: 20 },
+                            value: {
+                                fontSize: '30px',
+                                fontWeight: 700,
+                                color: textColor,
+                                offsetY: -15,
+                                formatter: function (v) { return v + ' / 100'; }
+                            }
+                        }
+                    }
+                },
+                colors: [riskColorHex],
+                labels: ['Finansal Sağlık']
+            });
+            cRisk.render();
+            charts.push(cRisk);
+
+            // 2. Aylık Gelir vs Sabit & Ekstra Gider
+            var aylar = aylikVeriler.map(function (x) { return x.AyAdi; });
+            var gelirSeri = aylikVeriler.map(function (x) { return Math.round(x.ToplamGelir); });
+            var sabitSeri = aylikVeriler.map(function (x) { return Math.round(x.SabitGider); });
+            var ekstraSeri = aylikVeriler.map(function (x) { return Math.round(x.EkstraGider); });
+            var netSeri = aylikVeriler.map(function (x) { return Math.round(x.NetFark); });
+
+            var cAylik = new ApexCharts(document.querySelector('#chartAylikGelirGider'), {
+                series: [
+                    { name: 'Toplam Gelir', type: 'column', data: gelirSeri },
+                    { name: 'Sabit Gider', type: 'column', data: sabitSeri },
+                    { name: 'Ekstra Gider', type: 'column', data: ekstraSeri },
+                    { name: 'Net Fark', type: 'line', data: netSeri }
+                ],
+                chart: { height: 320, type: 'line', background: 'transparent', toolbar: { show: false } },
+                stroke: { width: [0, 0, 0, 3], curve: 'smooth' },
+                plotOptions: { bar: { columnWidth: '58%', borderRadius: 4 } },
+                colors: ['#198754', '#0d6efd', '#dc3545', '#f59e0b'],
+                xaxis: { categories: aylar, labels: { style: { colors: mutedColor } } },
+                yaxis: { labels: { style: { colors: mutedColor }, formatter: formatTL } },
+                grid: { borderColor: gridColor },
+                legend: { labels: { colors: textColor } },
+                theme: { mode: dark ? 'dark' : 'light' },
+                tooltip: { y: { formatter: formatTL } }
+            });
+            cAylik.render();
+            charts.push(cAylik);
+
+            // 3. Kasa Devir Bakiyesi Seyri
+            var kasaSeri = aylikVeriler.map(function (x) { return x.KasaBakiye !== null ? Math.round(x.KasaBakiye) : null; });
+            var cKasa = new ApexCharts(document.querySelector('#chartKasaSeyri'), {
+                series: [{ name: 'Dönem Kasası', data: kasaSeri }],
+                chart: { height: 320, type: 'area', background: 'transparent', toolbar: { show: false } },
+                dataLabels: { enabled: false },
+                stroke: { curve: 'smooth', width: 3 },
+                colors: ['#6d8bff'],
+                fill: { type: 'gradient', gradient: { opacityFrom: 0.45, opacityTo: 0.05 } },
+                xaxis: { categories: aylar, labels: { style: { colors: mutedColor } } },
+                yaxis: { labels: { style: { colors: mutedColor }, formatter: formatTL } },
+                grid: { borderColor: gridColor },
+                theme: { mode: dark ? 'dark' : 'light' },
+                tooltip: { y: { formatter: function (v) { return v === null ? 'Dönem açılmamış' : formatTL(v); } } }
+            });
+            cKasa.render();
+            charts.push(cKasa);
+
+            // 4. Gider Türü Dağılımı
+            if (giderTurleri.length > 0) {
+                var turRenkler = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16', '#f97316', '#64748b'];
+                var cTur = new ApexCharts(document.querySelector('#chartGiderTurleri'), {
+                    series: giderTurleri.map(function (x) { return Math.round(x.Tutar); }),
+                    labels: giderTurleri.map(function (x) { return x.TurAdi; }),
+                    chart: { type: 'donut', height: 370, background: 'transparent' },
+                    colors: turRenkler,
+                    stroke: { width: 2, colors: [dark ? '#1b1f2a' : '#ffffff'] },
+                    dataLabels: {
+                        enabled: true,
+                        dropShadow: { enabled: false },
+                        style: { fontSize: '13px', fontWeight: 700, colors: ['#ffffff'] },
+                        formatter: function (val) { return val >= 4 ? val.toFixed(1) + '%' : ''; }
+                    },
+                    plotOptions: {
+                        pie: {
+                            dataLabels: { minAngleToShowLabel: 14 },
+                            donut: {
+                                size: '56%',
+                                labels: {
+                                    show: true,
+                                    name: { show: true, fontSize: '13px', color: mutedColor },
+                                    value: {
+                                        show: true,
+                                        fontSize: '18px',
+                                        fontWeight: 700,
+                                        color: textColor,
+                                        formatter: function (val) { return formatTL(Number(val)); }
+                                    },
+                                    total: {
+                                        show: true,
+                                        label: 'Toplam Gider',
+                                        fontSize: '13px',
+                                        color: mutedColor,
+                                        formatter: function (w) {
+                                            var sum = w.globals.seriesTotals.reduce(function (a, b) { return a + b; }, 0);
+                                            return formatTL(sum);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    legend: {
+                        position: 'bottom',
+                        fontSize: '13px',
+                        labels: { colors: textColor },
+                        itemMargin: { horizontal: 10, vertical: 5 }
+                    },
+                    theme: { mode: dark ? 'dark' : 'light' },
+                    tooltip: { y: { formatter: formatTL } }
+                });
+                cTur.render();
+                charts.push(cTur);
+            } else {
+                document.querySelector('#chartGiderTurleri').innerHTML = '<div class="text-center text-muted py-5">Seçili yılda gider kaydı yok.</div>';
+            }
+
+            // 5. Borç Yaşlandırma
+            var cBorc = new ApexCharts(document.querySelector('#chartBorcYaslandirma'), {
+                series: [{ name: 'Daire Sayısı', data: borcYaslandirma }],
+                chart: { type: 'bar', height: 370, background: 'transparent', toolbar: { show: false } },
+                plotOptions: { bar: { distributed: true, borderRadius: 6, columnWidth: '50%' } },
+                colors: ['#198754', '#0dcaf0', '#ffc107', '#dc3545'],
+                xaxis: {
+                    categories: ['Borçsuz', '1 Ay', '2-3 Ay', '4+ Ay (Kritik)'],
+                    labels: { style: { colors: mutedColor } }
+                },
+                yaxis: { labels: { style: { colors: mutedColor } }, forceNiceScale: true },
+                grid: { borderColor: gridColor },
+                legend: { show: false },
+                theme: { mode: dark ? 'dark' : 'light' },
+                tooltip: { y: { formatter: function (v) { return v + ' daire'; } } }
+            });
+            cBorc.render();
+            charts.push(cBorc);
+        }
+
+        document.addEventListener('DOMContentLoaded', function () {
+            renderCharts();
+
+            var observer = new MutationObserver(function (mutations) {
+                mutations.forEach(function (m) {
+                    if (m.attributeName === 'class') {
+                        renderCharts();
+                    }
+                });
+            });
+            observer.observe(document.documentElement, { attributes: true });
+
+            var araInput = document.getElementById('ekstraAra');
+            if (araInput) {
+                araInput.addEventListener('input', function () {
+                    var q = (this.value || '').trim().toLowerCase();
+                    var rows = document.querySelectorAll('#ekstraGiderTablo tbody tr[data-search]');
+                    rows.forEach(function (r) {
+                        var hay = r.getAttribute('data-search') || '';
+                        r.style.display = (!q || hay.indexOf(q) !== -1) ? '' : 'none';
+                    });
+                });
+            }
+        });
+    })();
+</script>

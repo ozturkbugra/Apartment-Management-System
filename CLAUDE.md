@@ -133,7 +133,7 @@ Bunlara yazılmaz; join'li/özet verileri hazır sunarlar (ör. `KullanicilarVie
 | **Admin** | Superadmin paneli: Binalar ve Kullanicilar yönetimi, soft-delete + geri alma (BinaSil/BinaGeriAl/BinaTamamenSil, Kullanici eşdeğerleri), Duyurular, binalar arası Hareketler, şifre değişimi. Google Authenticator + rate limit + şifre sıfırlama içerir |
 | **Makbuz** | Tek makbuz yaşam döngüsü: Olustur/Ekle, satır ekleme (AidatSatirEkle, EkSatirEkle), SatirCikar, MakbuzSil, GeneratePdf, Ara |
 | **TopluMakbuz** | Bir daire için seçili aidat/eklerden toplu makbuz üretimi |
-| **Raporlar** | Her raporun ekran + `*PDF` aksiyonu: GelirGider, DetayliGelirGider, DenetciRaporu, TureGoreGiderler, **YillikTureGoreGiderler**, DevirBakiyeleri, TureGoreGelirGiderTarihBazli |
+| **Raporlar** | Her raporun ekran + `*PDF` aksiyonu: GelirGider, DetayliGelirGider, DenetciRaporu, TureGoreGiderler, **YillikTureGoreGiderler**, DevirBakiyeleri, TureGoreGelirGiderTarihBazli, EnSadikOdeyenler, **FinansalRiskAnalizi** |
 | **Daire** | Sakin (kiracı) tarafı: giriş + kendi makbuzlarını görüntüleme |
 | **Ayarlar** | Bina ayarları: `AyarlariGuncelle` `Binalar` üzerindeki bit bayraklarını (MakbuzOnayKaldir, YoneticiAidatEkleme) JSON ile açar/kapatır |
 | **MobilApi** | Tek `[HttpPost] GetBorcluDaireler` JSON ucu; auth = **sabit paylaşılan şifre** (`bugraozturk1905`), cookie/session değil |
@@ -206,6 +206,11 @@ Bunlar merkezi değildir — ihtiyaç duyan her controller'a kopyalanmıştır. 
 **Raporlama:** Her Raporlar aksiyonu ekranda gösterir; eş `*PDF` aksiyonu iTextSharp ile PDF, borçlu listeleri ClosedXML/EPPlus ile Excel üretir.
 
 **Borçlu Daireler (`BorcluDaireler` - AnaSayfa):** Borcu olan daireleri (`Borc > 0`) açık aidat ve ek (demirbaş) kayıtlarıyla eşleştirerek geciken ay sayısı ve dönem bazında listeler. Model olarak salt-okunur DTO `Models/BorcluDaireListe.cs` kullanılır. Üst filtre sekmeleri (**Tüm Borçlular**, **1 Aydan Fazla Borcu Olanlar (Kritik)**, **Yalnızca 1 Ay Borcu Olanlar**) ile anında filtrelenebilir. Eşlik eden `BorcluDairelerPDF` ve `BorcluDairelerExcel` aksiyonları da `?filtre=coklu` parametresiyle seçili filtreye göre filtrelenmiş PDF ve Excel çıktısı üretir. WhatsApp hatırlatma butonunda geciken ay sayısı mesaj metnine otomatik yansıtılır.
+
+**Finansal & Risk Analizi (`FinansalRiskAnalizi` — Raporlar):** Yıl seçmeli (`int? yil`) grafikli (ApexCharts) gelir-gider ve risk analiz ekranıdır; DTO olarak `Models/FinansalRiskAnalizViewModel.cs`, görünüm olarak `Views/Raporlar/FinansalRiskAnalizi.cshtml` kullanılır (`html.dark-mode` uyumlu, `.analiz-card` / `.risk-kpi-card` kart düzeni).
+- **Sabit vs Ekstra Gider ayrımı (3 kademeli):** (1) `Gider.SabitGiderID` bağlı olanlar, (2) `SabitGiderID` boşsa ay/genel kelimeler arındırılarak `SabitGider` şablonlarıyla birebir/içerme/kelime örtüşmesiyle eşleşenler (`BenzerSabitGiderBul`), (3) demirbaş dışı olup aynı `(GiderTuruID, GiderTutar)` ile birden fazla ayda tekrar edenler otomatik sabit gider sayılır (`OtomatikTespitMi=true`). Kalan tüm giderler tarih+kategori+açıklamayla ekstra gider zaman çizelgesine düşer.
+- **Gelir gideri karşılayacak mı? & Erken dönem önceki yıl desteği:** Ödeme yapacak daire × güncel birim aidat × gerçekleşen tahsilat oranı ile tahmini aylık gelir hesaplanır; aylık sabit gider + ortalama ekstra giderle kıyaslanıp 0–100 **Sağlık Skoru**, karşılama oranı ve kasa dayanım süresi (ay) üretilir. Yılın ilk 4 ayında (`buAy <= 4`) veya yeni yıl tahakkuku henüz azsa (`< 3` ay), birim aidat, tahsilat oranı, ekstra gider ortalaması ve tekrarlayan gider tespiti otomatik olarak bir önceki yılın (son 12 ay) verileriyle desteklenir (`ProjeksiyonKaynakNotu`).
+- **Grafikler & Risk Tabloları:** Aylık Gelir vs Sabit & Ekstra Gider + Net Fark (kombine), Kasa Devir Bakiyesi Seyri (alan), Gider Türü Dağılımı (10 renkli donut, orta toplam etiketli), Daire Borç Yaşlandırma (`Borçsuz`, `1 Ay`, `2-3 Ay`, `4+ Ay`), Sabit Giderler kart listesi ve En Yüksek Riskli İlk 10 Daire (`DaireOdemeDurumu` linkli). Menü: **Raporlar → Finansal & Risk Analizi**.
 
 ---
 

@@ -2346,5 +2346,630 @@ namespace ApartmanAidatTakip.Controllers
                 }
             }
         }
+
+        private static string AnalizMetinNormalize(string s)
+        {
+            if (string.IsNullOrWhiteSpace(s)) return "";
+            return s.Trim().ToLowerInvariant()
+                .Replace("ı", "i").Replace("İ", "i")
+                .Replace("ş", "s").Replace("Ş", "s")
+                .Replace("ğ", "g").Replace("Ğ", "g")
+                .Replace("ü", "u").Replace("Ü", "u")
+                .Replace("ö", "o").Replace("Ö", "o")
+                .Replace("ç", "c").Replace("Ç", "c");
+        }
+
+        private static readonly HashSet<string> AnalizAyKelimeleri = new HashSet<string>
+        {
+            "ocak", "subat", "mart", "nisan", "mayis", "haziran",
+            "temmuz", "agustos", "eylul", "ekim", "kasim", "aralik",
+            "ay", "ayi", "aylik", "faturasi", "fatura", "odemesi", "odeme", "bedeli", "gideri"
+        };
+
+        private static List<string> AnalizAnlamliKelimeler(string norm)
+        {
+            if (string.IsNullOrWhiteSpace(norm)) return new List<string>();
+            var parcalar = norm.Split(new[] { ' ', '-', '_', '/', '.', ',', '(', ')' }, StringSplitOptions.RemoveEmptyEntries);
+            var sonuc = new List<string>();
+            foreach (var p in parcalar)
+            {
+                if (p.Length < 3) continue;
+                if (AnalizAyKelimeleri.Contains(p)) continue;
+                bool sadeceRakam = true;
+                for (int i = 0; i < p.Length; i++)
+                {
+                    if (!char.IsDigit(p[i])) { sadeceRakam = false; break; }
+                }
+                if (!sadeceRakam) sonuc.Add(p);
+            }
+            return sonuc.Distinct().ToList();
+        }
+
+        private static int? BenzerSabitGiderBul(Gider g, List<SabitGider> tumSabitler)
+        {
+            string gNorm = AnalizMetinNormalize(g.GiderAciklama);
+            if (string.IsNullOrEmpty(gNorm)) return null;
+
+            // 1. Birebir normalize eşleşme
+            foreach (var s in tumSabitler)
+            {
+                string sNorm = AnalizMetinNormalize(s.GiderAciklama);
+                if (!string.IsNullOrEmpty(sNorm) && sNorm == gNorm)
+                    return s.SabitGiderID;
+            }
+
+            // 2. İçerme (contains) eşleşmesi (ör. "Asansör Bakım" vs "Asansör Bakımı Ocak 2026")
+            foreach (var s in tumSabitler)
+            {
+                string sNorm = AnalizMetinNormalize(s.GiderAciklama);
+                if (sNorm.Length >= 4 && gNorm.Length >= 4 && (gNorm.Contains(sNorm) || sNorm.Contains(gNorm)))
+                    return s.SabitGiderID;
+            }
+
+            // 3. Anlamlı kelime örtüşmesi
+            var gKelimeler = AnalizAnlamliKelimeler(gNorm);
+            if (!gKelimeler.Any()) return null;
+
+            int? enIyiId = null;
+            double enIyiSkor = 0;
+
+            foreach (var s in tumSabitler)
+            {
+                var sKelimeler = AnalizAnlamliKelimeler(AnalizMetinNormalize(s.GiderAciklama));
+                if (!sKelimeler.Any()) continue;
+
+                int ortak = gKelimeler.Count(gk => sKelimeler.Any(sk => sk == gk || (sk.Length >= 4 && gk.Length >= 4 && (sk.Contains(gk) || gk.Contains(sk)))));
+                if (ortak == 0) continue;
+
+                double oran = (double)ortak / Math.Max(gKelimeler.Count, sKelimeler.Count);
+                bool ayniTur = g.GiderTuruID.HasValue && s.GiderTuruID.HasValue && g.GiderTuruID.Value == s.GiderTuruID.Value;
+                double esik = ayniTur ? 0.50 : 0.70;
+
+                if (oran >= esik && oran > enIyiSkor)
+                {
+                    enIyiSkor = oran;
+                    enIyiId = s.SabitGiderID;
+                }
+            }
+
+            return enIyiId;
+        }
+
+        private static bool AnalizDemirbasMi(int? giderTuruId, string turAdi)
+        {
+            if (giderTuruId == 6) return true;
+            if (string.IsNullOrWhiteSpace(turAdi)) return false;
+            return AnalizMetinNormalize(turAdi).Contains("demirba");
+        }
+
+        private decimal GuncelKasaBakiyesiHesapla(int BinaID)
+        {
+            int currentYear = DateTime.Now.Year;
+            int currentMonth = DateTime.Now.Month;
+
+            var sonKasa = db.Kasas.AsNoTracking()
+                .Where(x => x.BinaID == BinaID)
+                .OrderByDescending(x => x.KasaYil)
+                .ThenByDescending(x => x.AyKodu)
+                .FirstOrDefault();
+
+            if (sonKasa == null)
+            {
+                var acilis = db.AcilisBakiyes.AsNoTracking().FirstOrDefault(x => x.BinaID == BinaID);
+                decimal acilisTutar = acilis?.ToplamTutar ?? 0m;
+
+                decimal tumMakbuz = (from ms in db.MakbuzSatirs.AsNoTracking()
+                                     join m in db.Makbuzs.AsNoTracking() on ms.MakbuzID equals m.MakbuzID
+                                     where m.BinaID == BinaID && m.Durum == "A" && ms.Durum == "A"
+                                     select ms.Tutar).Sum() ?? 0m;
+                decimal tumTahsilat = db.Tahsilats.AsNoTracking()
+                    .Where(x => x.BinaID == BinaID && x.Durum == "A")
+                    .Sum(x => (decimal?)x.TahsilatTutar) ?? 0m;
+                decimal tumGider = db.Giders.AsNoTracking()
+                    .Where(x => x.BinaID == BinaID && x.Durum == "A")
+                    .Sum(x => (decimal?)x.GiderTutar) ?? 0m;
+
+                return acilisTutar + tumMakbuz + tumTahsilat - tumGider;
+            }
+
+            int kasaYil = sonKasa.KasaYil ?? currentYear;
+            int kasaAy = sonKasa.AyKodu ?? currentMonth;
+            DateTime kasaBaslangic = new DateTime(kasaYil, Math.Max(1, Math.Min(12, kasaAy)), 1);
+
+            decimal sonrakiMakbuz = (from ms in db.MakbuzSatirs.AsNoTracking()
+                                     join m in db.Makbuzs.AsNoTracking() on ms.MakbuzID equals m.MakbuzID
+                                     where m.BinaID == BinaID && m.Durum == "A" && ms.Durum == "A"
+                                           && m.MakbuzTarihi != null && m.MakbuzTarihi.Value >= kasaBaslangic
+                                     select ms.Tutar).Sum() ?? 0m;
+
+            decimal sonrakiTahsilat = db.Tahsilats.AsNoTracking()
+                .Where(x => x.BinaID == BinaID && x.Durum == "A"
+                            && x.TahsilatTarih != null && x.TahsilatTarih.Value >= kasaBaslangic)
+                .Sum(x => (decimal?)x.TahsilatTutar) ?? 0m;
+
+            decimal sonrakiGider = db.Giders.AsNoTracking()
+                .Where(x => x.BinaID == BinaID && x.Durum == "A"
+                            && x.GiderTarih != null && x.GiderTarih.Value >= kasaBaslangic)
+                .Sum(x => (decimal?)x.GiderTutar) ?? 0m;
+
+            return (sonKasa.KasaToplam ?? 0m) + sonrakiMakbuz + sonrakiTahsilat - sonrakiGider;
+        }
+
+        public ActionResult FinansalRiskAnalizi(int? yil)
+        {
+            if (Request.Cookies["KullaniciBilgileri"] == null)
+            {
+                return RedirectToAction("Login", "AnaSayfa");
+            }
+
+            Session["Aktif"] = "FinansalRiskAnalizi";
+            Sabit();
+
+            HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
+            int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
+
+            var yillar = RaporYillariGetir(BinaID);
+            int buYil = DateTime.Now.Year;
+            if (!yillar.Contains(buYil)) yillar.Insert(0, buYil);
+
+            int seciliYil = (yil.HasValue && yil.Value > 2000) ? yil.Value : buYil;
+            if (!yillar.Contains(seciliYil)) yillar.Add(seciliYil);
+            yillar = yillar.Distinct().OrderByDescending(x => x).ToList();
+
+            string[] ayAdlari = { "", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık" };
+
+            var vm = new FinansalRiskAnalizViewModel
+            {
+                SeciliYil = seciliYil,
+                Yillar = yillar
+            };
+
+            // 1. Gider Türleri ve Sabit Gider Şablonları
+            var giderTurleri = db.GiderTurus.AsNoTracking()
+                .ToDictionary(x => x.GiderTuruID, x => x.GiderTuruAdi ?? "Diğer");
+
+            var tumSabitler = db.SabitGiders.AsNoTracking()
+                .Where(x => x.BinaID == BinaID)
+                .ToList();
+
+            var aktifSabitler = tumSabitler.Where(x => x.Durum == "A").OrderBy(x => x.SonOdemeGunu ?? 99).ToList();
+
+            // Sabit gider ID seti
+            var sabitIdSet = new HashSet<int>(tumSabitler.Select(x => x.SabitGiderID));
+
+            // 2. Seçili Yılın Gelirleri (MakbuzSatir + Tahsilat)
+            var yilMakbuzSatirlari = (from ms in db.MakbuzSatirs.AsNoTracking()
+                                      join m in db.Makbuzs.AsNoTracking() on ms.MakbuzID equals m.MakbuzID
+                                      where m.BinaID == BinaID && m.Durum == "A" && ms.Durum == "A"
+                                            && m.MakbuzTarihi != null && m.MakbuzTarihi.Value.Year == seciliYil
+                                      select new
+                                      {
+                                          Ay = m.MakbuzTarihi.Value.Month,
+                                          Tutar = ms.Tutar ?? 0m,
+                                          Tur = ms.EkMiAidatMi
+                                      }).ToList();
+
+            var yilTahsilatlar = db.Tahsilats.AsNoTracking()
+                .Where(x => x.BinaID == BinaID && x.Durum == "A"
+                            && x.TahsilatTarih != null && x.TahsilatTarih.Value.Year == seciliYil)
+                .Select(x => new
+                {
+                    Ay = x.TahsilatTarih.Value.Month,
+                    Tutar = x.TahsilatTutar ?? 0m,
+                    DemirbasMi = x.DemirbasMi == true
+                }).ToList();
+
+            // 3. Seçili Yılın Giderleri
+            var yilGiderler = db.Giders.AsNoTracking()
+                .Where(x => x.BinaID == BinaID && x.Durum == "A"
+                            && x.GiderTarih != null && x.GiderTarih.Value.Year == seciliYil)
+                .OrderByDescending(x => x.GiderTarih)
+                .ToList();
+
+            // 4. Seçili Yılın Kasa Devirleri
+            var yilKasalar = db.Kasas.AsNoTracking()
+                .Where(x => x.BinaID == BinaID && x.KasaYil == seciliYil && x.AyKodu != null)
+                .ToDictionary(x => x.AyKodu.Value, x => x.KasaToplam ?? 0m);
+
+            // Aylık 1..12 serisi oluştur
+            var giderTurToplam = new Dictionary<string, GiderTurDagilimItem>();
+            var sabitYillikOdenen = new Dictionary<int, decimal>();
+            var buAyOdenenSabitIdler = new HashSet<int>();
+            int buAy = DateTime.Now.Month;
+
+            for (int m = 1; m <= 12; m++)
+            {
+                decimal mAidat = yilMakbuzSatirlari.Where(x => x.Ay == m && x.Tur == "A").Sum(x => x.Tutar)
+                               + yilTahsilatlar.Where(x => x.Ay == m && !x.DemirbasMi).Sum(x => x.Tutar);
+                decimal mDemirbas = yilMakbuzSatirlari.Where(x => x.Ay == m && x.Tur == "E").Sum(x => x.Tutar)
+                                  + yilTahsilatlar.Where(x => x.Ay == m && x.DemirbasMi).Sum(x => x.Tutar);
+
+                vm.AylikVeriler.Add(new AylikFinansAnalizSatir
+                {
+                    Ay = m,
+                    AyAdi = ayAdlari[m],
+                    AidatGelir = mAidat,
+                    DemirbasGelir = mDemirbas,
+                    KasaBakiye = yilKasalar.ContainsKey(m) ? yilKasalar[m] : (decimal?)null
+                });
+            }
+
+            int oncekiYil = seciliYil - 1;
+            bool erkenDonemOncekiYilKullan = (seciliYil == buYil && buAy <= 4);
+
+            // Tekrarlayan sabit gider tespiti için yıl başındaysak önceki yılı da dahil et
+            var oncekiYilGiderler = erkenDonemOncekiYilKullan
+                ? db.Giders.AsNoTracking()
+                    .Where(x => x.BinaID == BinaID && x.Durum == "A"
+                                && x.GiderTarih != null && x.GiderTarih.Value.Year == oncekiYil)
+                    .ToList()
+                : new List<Gider>();
+
+            var tekrarHavuzGiderler = yilGiderler.Concat(oncekiYilGiderler).ToList();
+            int havuzAySayisi = tekrarHavuzGiderler
+                .Select(x => x.GiderTarih.Value.Year * 100 + x.GiderTarih.Value.Month)
+                .Distinct()
+                .Count();
+            int tekrarEsikAy = (havuzAySayisi <= 3) ? 2 : 3;
+
+            // İlk geçiş: her giderin SabitGider şablonuna bağlanıp bağlanmadığını çöz
+            var giderSabitEslesme = new Dictionary<int, int?>();
+            foreach (var g in tekrarHavuzGiderler)
+            {
+                int? eslesenSabitId = null;
+                if (g.SabitGiderID.HasValue && sabitIdSet.Contains(g.SabitGiderID.Value))
+                {
+                    eslesenSabitId = g.SabitGiderID.Value;
+                }
+                else
+                {
+                    eslesenSabitId = BenzerSabitGiderBul(g, tumSabitler);
+                }
+                giderSabitEslesme[g.GiderID] = eslesenSabitId;
+            }
+
+            // İkinci geçiş: SabitGider şablonuna bağlanmamış ama farklı aylarda aynı (GiderTuruID + Tutar) ile tekrar eden giderleri tespit et
+            var tekrarlayanAnahtarlar = tekrarHavuzGiderler
+                .Where(g => !giderSabitEslesme[g.GiderID].HasValue && (g.GiderTutar ?? 0m) > 0m)
+                .Where(g =>
+                {
+                    int tId = g.GiderTuruID ?? 0;
+                    string tAd = giderTurleri.ContainsKey(tId) ? giderTurleri[tId] : "Diğer";
+                    return !AnalizDemirbasMi(g.GiderTuruID, tAd);
+                })
+                .GroupBy(g => new { TurID = g.GiderTuruID ?? 0, Tutar = g.GiderTutar.Value })
+                .Where(grp => grp.Select(x => x.GiderTarih.Value.Year * 100 + x.GiderTarih.Value.Month).Distinct().Count() >= tekrarEsikAy)
+                .ToDictionary(
+                    grp => grp.Key,
+                    grp => new
+                    {
+                        OrnekAciklama = grp.Select(x => x.GiderAciklama).FirstOrDefault(a => !string.IsNullOrWhiteSpace(a)) ?? "Tekrarlayan Gider",
+                        Toplam = grp.Where(x => x.GiderTarih.Value.Year == seciliYil).Sum(x => x.GiderTutar ?? 0m),
+                        BuAyOdendi = seciliYil == buYil && grp.Any(x => x.GiderTarih.Value.Year == seciliYil && x.GiderTarih.Value.Month == buAy)
+                    });
+
+            foreach (var g in yilGiderler)
+            {
+                int ay = g.GiderTarih.Value.Month;
+                decimal tutar = g.GiderTutar ?? 0m;
+                int turId = g.GiderTuruID ?? 0;
+                string turAdi = giderTurleri.ContainsKey(turId) ? giderTurleri[turId] : "Diğer";
+                bool demirbas = AnalizDemirbasMi(g.GiderTuruID, turAdi);
+
+                int? eslesenSabitId = giderSabitEslesme[g.GiderID];
+                var tekrarAnahtar = new { TurID = turId, Tutar = tutar };
+                bool tekrarlayanMi = !eslesenSabitId.HasValue && !demirbas && tutar > 0m && tekrarlayanAnahtarlar.ContainsKey(tekrarAnahtar);
+
+                var aySatir = vm.AylikVeriler[ay - 1];
+                if (eslesenSabitId.HasValue)
+                {
+                    aySatir.SabitGider += tutar;
+                    if (!sabitYillikOdenen.ContainsKey(eslesenSabitId.Value))
+                        sabitYillikOdenen[eslesenSabitId.Value] = 0m;
+                    sabitYillikOdenen[eslesenSabitId.Value] += tutar;
+
+                    if (seciliYil == buYil && ay == buAy)
+                        buAyOdenenSabitIdler.Add(eslesenSabitId.Value);
+                }
+                else if (tekrarlayanMi)
+                {
+                    aySatir.SabitGider += tutar;
+                }
+                else
+                {
+                    aySatir.EkstraGider += tutar;
+                    vm.EkstraGiderler.Add(new EkstraGiderItem
+                    {
+                        GiderID = g.GiderID,
+                        Tarih = g.GiderTarih,
+                        Ay = ay,
+                        AyAdi = ayAdlari[ay],
+                        TurAdi = turAdi,
+                        Aciklama = g.GiderAciklama,
+                        Tutar = tutar,
+                        DemirbasMi = demirbas
+                    });
+                }
+
+                if (!giderTurToplam.ContainsKey(turAdi))
+                {
+                    giderTurToplam[turAdi] = new GiderTurDagilimItem
+                    {
+                        TurAdi = turAdi,
+                        Tutar = 0m,
+                        DemirbasMi = demirbas
+                    };
+                }
+                giderTurToplam[turAdi].Tutar += tutar;
+            }
+
+            vm.GiderTurDagilimi = giderTurToplam.Values.OrderByDescending(x => x.Tutar).ToList();
+
+            foreach (var s in aktifSabitler)
+            {
+                string turAdi = (s.GiderTuruID.HasValue && giderTurleri.ContainsKey(s.GiderTuruID.Value))
+                    ? giderTurleri[s.GiderTuruID.Value]
+                    : "Diğer";
+                vm.SabitGiderler.Add(new SabitGiderAnalizItem
+                {
+                    SabitGiderID = s.SabitGiderID,
+                    Aciklama = s.GiderAciklama,
+                    TurAdi = turAdi,
+                    Tutar = s.GiderTutar ?? 0m,
+                    SonOdemeGunu = s.SonOdemeGunu,
+                    BuAyOdendiMi = buAyOdenenSabitIdler.Contains(s.SabitGiderID),
+                    YillikOdenenToplam = sabitYillikOdenen.ContainsKey(s.SabitGiderID) ? sabitYillikOdenen[s.SabitGiderID] : 0m,
+                    OtomatikTespitMi = false
+                });
+            }
+
+            foreach (var kvp in tekrarlayanAnahtarlar)
+            {
+                string turAdi = giderTurleri.ContainsKey(kvp.Key.TurID) ? giderTurleri[kvp.Key.TurID] : "Diğer";
+                vm.SabitGiderler.Add(new SabitGiderAnalizItem
+                {
+                    SabitGiderID = 0,
+                    Aciklama = kvp.Value.OrnekAciklama,
+                    TurAdi = turAdi,
+                    Tutar = kvp.Key.Tutar,
+                    SonOdemeGunu = null,
+                    BuAyOdendiMi = kvp.Value.BuAyOdendi,
+                    YillikOdenenToplam = kvp.Value.Toplam,
+                    OtomatikTespitMi = true
+                });
+            }
+
+            vm.YillikAidatGelir = vm.AylikVeriler.Sum(x => x.AidatGelir);
+            vm.YillikDemirbasGelir = vm.AylikVeriler.Sum(x => x.DemirbasGelir);
+            vm.YillikToplamGelir = vm.YillikAidatGelir + vm.YillikDemirbasGelir;
+
+            vm.YillikSabitGider = vm.AylikVeriler.Sum(x => x.SabitGider);
+            vm.YillikEkstraGider = vm.AylikVeriler.Sum(x => x.EkstraGider);
+            vm.YillikToplamGider = vm.YillikSabitGider + vm.YillikEkstraGider;
+
+            vm.GuncelKasa = GuncelKasaBakiyesiHesapla(BinaID);
+
+            // 5. Daireler, Borç Yaşlandırma ve En Riskli Daireler
+            var bina = db.Binalars.AsNoTracking().FirstOrDefault(x => x.BinaID == BinaID);
+            bool yoneticiOdeyecek = bina?.YoneticiAidatEkleme == true;
+
+            var daireler = db.Dairelers.AsNoTracking().Where(x => x.BinaID == BinaID).ToList();
+            vm.AktifDaireSayisi = daireler.Count;
+            vm.OdemeYapacakDaireSayisi = daireler.Count(x => yoneticiOdeyecek || x.YonetimdeMi != "E");
+            vm.ToplamAcikAlacak = daireler.Sum(x => x.Borc ?? 0m);
+
+            var acikAidatlar = db.Aidats.AsNoTracking()
+                .Where(x => x.BinaID == BinaID && x.Durum == "A" && x.DaireNo != null)
+                .Select(x => new { DaireNo = x.DaireNo.Value })
+                .ToList();
+
+            var daireAcikAySayisi = acikAidatlar
+                .GroupBy(x => x.DaireNo)
+                .ToDictionary(g => g.Key, g => g.Count());
+
+            foreach (var d in daireler)
+            {
+                int dNo = d.DaireNo ?? 0;
+                int acikAy = daireAcikAySayisi.ContainsKey(dNo) ? daireAcikAySayisi[dNo] : 0;
+                decimal borc = d.Borc ?? 0m;
+
+                if (borc <= 0 && acikAy == 0)
+                    vm.BorcsuzDaireSayisi++;
+                else if (acikAy <= 1)
+                    vm.BirAyBorcluSayisi++;
+                else if (acikAy <= 3)
+                    vm.IkiUcAyBorcluSayisi++;
+                else
+                    vm.DortVeUstuBorcluSayisi++;
+            }
+
+            var sonMakbuzTarihleri = db.Makbuzs.AsNoTracking()
+                .Where(x => x.BinaID == BinaID && x.Durum == "A" && x.DaireID != null && x.MakbuzTarihi != null)
+                .GroupBy(x => x.DaireID.Value)
+                .Select(g => new { DaireID = g.Key, SonTarih = g.Max(m => m.MakbuzTarihi) })
+                .ToDictionary(x => x.DaireID, x => x.SonTarih);
+
+            vm.RiskliDaireler = daireler
+                .Where(d => (d.Borc ?? 0m) > 0)
+                .OrderByDescending(d => d.Borc ?? 0m)
+                .Take(10)
+                .Select(d => new RiskliDaireItem
+                {
+                    DaireID = d.DaireID,
+                    DaireNo = d.DaireNo ?? 0,
+                    AdSoyad = d.AdSoyad ?? "-",
+                    Borc = d.Borc ?? 0m,
+                    GecikenAySayisi = daireAcikAySayisi.ContainsKey(d.DaireNo ?? 0) ? daireAcikAySayisi[d.DaireNo ?? 0] : 0,
+                    SonOdemeTarihi = sonMakbuzTarihleri.ContainsKey(d.DaireID) ? sonMakbuzTarihleri[d.DaireID] : null
+                }).ToList();
+
+            // 6. "Gelir gideri karşılayacak mı?" Sürdürülebilirlik ve Risk Skoru
+            bool oncekiYilVerisiKullanildi = false;
+            int sinirAy = (seciliYil == buYil) ? buAy : 12;
+            var sonTanim = db.AidatTanims.AsNoTracking()
+                .Where(x => x.BinaID == BinaID && x.AidatYil == seciliYil && x.AidatAy <= sinirAy && x.Tutar > 0)
+                .OrderByDescending(x => x.AidatAy)
+                .FirstOrDefault();
+
+            decimal birimAidat = 0m;
+            if (sonTanim != null)
+            {
+                birimAidat = sonTanim.Tutar;
+            }
+            else
+            {
+                var sonAidatlar = db.Aidats.AsNoTracking()
+                    .Where(x => x.BinaID == BinaID && x.AidatYil == seciliYil && (x.Durum == "A" || x.Durum == "P") && (x.AidatTutar ?? 0m) > 0)
+                    .Select(x => x.AidatTutar.Value)
+                    .ToList();
+                if (sonAidatlar.Any())
+                {
+                    birimAidat = sonAidatlar.GroupBy(t => t).OrderByDescending(g => g.Count()).ThenByDescending(g => g.Key).First().Key;
+                }
+                else
+                {
+                    // Yıl başında henüz yeni yıl aidatı açılmadıysa önceki yılın son tanım/mod tutarını kullan
+                    var oncekiTanim = db.AidatTanims.AsNoTracking()
+                        .Where(x => x.BinaID == BinaID && x.AidatYil == oncekiYil && x.Tutar > 0)
+                        .OrderByDescending(x => x.AidatAy)
+                        .FirstOrDefault();
+                    if (oncekiTanim != null)
+                    {
+                        birimAidat = oncekiTanim.Tutar;
+                        oncekiYilVerisiKullanildi = true;
+                    }
+                    else
+                    {
+                        var oncekiAidatlar = db.Aidats.AsNoTracking()
+                            .Where(x => x.BinaID == BinaID && x.AidatYil == oncekiYil && (x.Durum == "A" || x.Durum == "P") && (x.AidatTutar ?? 0m) > 0)
+                            .Select(x => x.AidatTutar.Value)
+                            .ToList();
+                        if (oncekiAidatlar.Any())
+                        {
+                            birimAidat = oncekiAidatlar.GroupBy(t => t).OrderByDescending(g => g.Count()).ThenByDescending(g => g.Key).First().Key;
+                            oncekiYilVerisiKullanildi = true;
+                        }
+                    }
+                }
+            }
+
+            vm.BirimAylikAidat = birimAidat;
+            vm.BeklenenAylikAidatGeliri = vm.OdemeYapacakDaireSayisi * birimAidat;
+
+            // Tahsilat oranı: seçili yılda en az 3 farklı ay yoksa önceki yılın tahsilat disiplinini de harmanla
+            var yilAidatlar = db.Aidats.AsNoTracking()
+                .Where(x => x.BinaID == BinaID && x.AidatYil == seciliYil && (x.Durum == "A" || x.Durum == "P"))
+                .Select(x => new { x.AidatAy, x.Durum, Tutar = x.AidatTutar ?? 0m })
+                .ToList();
+
+            int seciliYilAidatAySayisi = yilAidatlar.Select(x => x.AidatAy).Distinct().Count();
+            decimal toplamTahakkuk = yilAidatlar.Sum(x => x.Tutar);
+            decimal odenenTahakkuk = yilAidatlar.Where(x => x.Durum == "P").Sum(x => x.Tutar);
+
+            if (seciliYilAidatAySayisi < 3)
+            {
+                var oncekiYilAidatlar = db.Aidats.AsNoTracking()
+                    .Where(x => x.BinaID == BinaID && x.AidatYil == oncekiYil && (x.Durum == "A" || x.Durum == "P"))
+                    .Select(x => new { x.Durum, Tutar = x.AidatTutar ?? 0m })
+                    .ToList();
+                if (oncekiYilAidatlar.Any())
+                {
+                    toplamTahakkuk += oncekiYilAidatlar.Sum(x => x.Tutar);
+                    odenenTahakkuk += oncekiYilAidatlar.Where(x => x.Durum == "P").Sum(x => x.Tutar);
+                    oncekiYilVerisiKullanildi = true;
+                }
+            }
+
+            if (toplamTahakkuk > 0)
+                vm.TahsilatOraniYuzde = Math.Round((odenenTahakkuk / toplamTahakkuk) * 100m, 1);
+            else
+                vm.TahsilatOraniYuzde = 100m;
+
+            vm.TahminiGerceklesenAylikGelir = Math.Round(vm.BeklenenAylikAidatGeliri * (vm.TahsilatOraniYuzde / 100m), 2);
+            vm.AylikSabitGiderToplami = vm.SabitGiderler.Sum(x => x.Tutar);
+
+            // Aylık ortalama ekstra gider: yıl başındaysak son 12 ay (önceki yılın kalan ayları + bu yıl) üzerinden hesapla
+            int gecenAySayisi = (seciliYil == buYil) ? Math.Max(1, buAy) : 12;
+            if (erkenDonemOncekiYilKullan && oncekiYilGiderler.Any())
+            {
+                DateTime onikiAySinir = new DateTime(buYil, buAy, 1).AddMonths(-11);
+                var son12AyEkstra = oncekiYilGiderler.Concat(yilGiderler)
+                    .Where(g => g.GiderTarih.Value >= onikiAySinir)
+                    .Where(g =>
+                    {
+                        int turId = g.GiderTuruID ?? 0;
+                        string turAdi = giderTurleri.ContainsKey(turId) ? giderTurleri[turId] : "Diğer";
+                        decimal tutar = g.GiderTutar ?? 0m;
+                        bool demirbas = AnalizDemirbasMi(g.GiderTuruID, turAdi);
+                        bool sabit = giderSabitEslesme.ContainsKey(g.GiderID) && giderSabitEslesme[g.GiderID].HasValue;
+                        bool tekrar = !sabit && !demirbas && tutar > 0m && tekrarlayanAnahtarlar.ContainsKey(new { TurID = turId, Tutar = tutar });
+                        return !sabit && !tekrar;
+                    })
+                    .ToList();
+
+                int aktifAySayisi = oncekiYilGiderler.Concat(yilGiderler)
+                    .Where(g => g.GiderTarih.Value >= onikiAySinir)
+                    .Select(g => g.GiderTarih.Value.Year * 100 + g.GiderTarih.Value.Month)
+                    .Distinct()
+                    .Count();
+
+                vm.AylikOrtEkstraGider = Math.Round(son12AyEkstra.Sum(g => g.GiderTutar ?? 0m) / Math.Max(1, aktifAySayisi), 2);
+                oncekiYilVerisiKullanildi = true;
+            }
+            else
+            {
+                vm.AylikOrtEkstraGider = Math.Round(vm.YillikEkstraGider / gecenAySayisi, 2);
+            }
+
+            vm.ProjeksiyonKaynakNotu = oncekiYilVerisiKullanildi
+                ? $"{seciliYil} verisi henüz az olduğu için {oncekiYil} geçmişiyle (son 12 ay) desteklendi"
+                : $"{seciliYil} gerçekleşen verileri baz alındı";
+
+            vm.SabitGiderKarsilamaYuzde = vm.AylikSabitGiderToplami > 0
+                ? Math.Round((vm.TahminiGerceklesenAylikGelir / vm.AylikSabitGiderToplami) * 100m, 1)
+                : (vm.TahminiGerceklesenAylikGelir > 0 ? 100m : 0m);
+
+            vm.TumGiderKarsilamaYuzde = vm.AylikTahminiToplamGider > 0
+                ? Math.Round((vm.TahminiGerceklesenAylikGelir / vm.AylikTahminiToplamGider) * 100m, 1)
+                : (vm.TahminiGerceklesenAylikGelir > 0 ? 100m : 0m);
+
+            vm.KasaSabitGiderAy = (vm.GuncelKasa > 0 && vm.AylikSabitGiderToplami > 0)
+                ? Math.Round(vm.GuncelKasa / vm.AylikSabitGiderToplami, 1)
+                : 0m;
+
+            vm.KasaAcikDayanimAy = (vm.GuncelKasa > 0 && vm.AylikNetOngoru < 0)
+                ? Math.Round(vm.GuncelKasa / Math.Abs(vm.AylikNetOngoru), 1)
+                : 0m;
+
+            // Sağlık Skoru (0-100)
+            decimal tahsilatPuan = Math.Min(100m, vm.TahsilatOraniYuzde) * 0.40m;
+            decimal karsilamaOran = vm.AylikTahminiToplamGider > 0
+                ? Math.Min(120m, (vm.TahminiGerceklesenAylikGelir / vm.AylikTahminiToplamGider) * 100m)
+                : 100m;
+            decimal karsilamaPuan = Math.Min(100m, karsilamaOran) * 0.35m;
+            decimal kasaPuan = Math.Min(100m, (vm.KasaSabitGiderAy / 3m) * 100m) * 0.25m;
+
+            vm.SaglikSkoru = (int)Math.Round(tahsilatPuan + karsilamaPuan + kasaPuan);
+            if (vm.SaglikSkoru >= 75)
+            {
+                vm.RiskSeviyesi = "Düşük Risk (Sağlıklı)";
+                vm.RiskRenk = "success";
+                vm.RiskOzetMesaji = "Mevcut aidat tahsilatı ve kasa dengesi aylık giderleri rahatlıkla karşılıyor.";
+            }
+            else if (vm.SaglikSkoru >= 50)
+            {
+                vm.RiskSeviyesi = "Orta Risk (Dikkat)";
+                vm.RiskRenk = "warning";
+                vm.RiskOzetMesaji = "Gelir-gider dengesi hassas. Geciken aidat tahsilatları hızlandırılmalı veya ekstra harcamalar kontrol edilmeli.";
+            }
+            else
+            {
+                vm.RiskSeviyesi = "Yüksek Risk (Kritik)";
+                vm.RiskRenk = "danger";
+                vm.RiskOzetMesaji = "Mevcut gerçekleşen gelir aylık gider yükünü karşılamakta zorlanıyor. Kasa erimesi veya aidat yetersizliği riski var.";
+            }
+
+            return View(vm);
+        }
     }
 }

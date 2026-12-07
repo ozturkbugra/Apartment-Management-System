@@ -242,6 +242,7 @@
     <Compile Include="Models\AylikPesinOdemeListe.cs" />
     <Compile Include="Models\BorcluDaireListe.cs" />
     <Compile Include="Models\SadikOdeyenListe.cs" />
+    <Compile Include="Models\FinansalRiskAnalizViewModel.cs" />
     <Compile Include="Models\GiderTuru.cs">
       <DependentUpon>Model1.tt</DependentUpon>
     </Compile>
@@ -832,6 +833,7 @@
     <Content Include="Views\AnaSayfa\DaireOdemeDurumu.cshtml" />
     <Content Include="Views\Raporlar\YillikTureGoreGiderler.cshtml" />
     <Content Include="Views\Raporlar\EnSadikOdeyenler.cshtml" />
+    <Content Include="Views\Raporlar\FinansalRiskAnalizi.cshtml" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="App_Data\" />
