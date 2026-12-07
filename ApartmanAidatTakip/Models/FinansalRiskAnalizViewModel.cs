@@ -19,6 +19,8 @@ namespace ApartmanAidatTakip.Models
 
         public decimal YillikNetFark => YillikToplamGelir - YillikToplamGider;
         public decimal GuncelKasa { get; set; }
+        public decimal GuncelAidatKasasi { get; set; }
+        public decimal GuncelDemirbasKasasi { get; set; }
         public decimal ToplamAcikAlacak { get; set; }
 
         // Sürdürülebilirlik / "Gelir gideri karşılayacak mı?"

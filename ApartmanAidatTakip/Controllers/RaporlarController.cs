@@ -2442,57 +2442,111 @@ namespace ApartmanAidatTakip.Controllers
             return AnalizMetinNormalize(turAdi).Contains("demirba");
         }
 
-        private decimal GuncelKasaBakiyesiHesapla(int BinaID)
+        private decimal TarihliKasaHesapla(int BinaID, DateTime? hedefTarih, out decimal aidatKasa, out decimal demirbasKasa, out string kaynakBilgi)
         {
-            int currentYear = DateTime.Now.Year;
-            int currentMonth = DateTime.Now.Month;
+            DateTime? bitis = hedefTarih.HasValue ? hedefTarih.Value.Date : (DateTime?)null;
 
-            var sonKasa = db.Kasas.AsNoTracking()
-                .Where(x => x.BinaID == BinaID)
+            var kasaSorgu = db.Kasas.AsNoTracking().Where(x => x.BinaID == BinaID);
+            if (bitis.HasValue)
+            {
+                int y = bitis.Value.Year;
+                int m = bitis.Value.Month;
+                kasaSorgu = kasaSorgu.Where(x => (x.KasaYil < y) || (x.KasaYil == y && x.AyKodu <= m));
+            }
+
+            var bazKasa = kasaSorgu
                 .OrderByDescending(x => x.KasaYil)
                 .ThenByDescending(x => x.AyKodu)
                 .FirstOrDefault();
 
-            if (sonKasa == null)
+            decimal baslangicToplam;
+            decimal baslangicEk;
+            DateTime? baslangicTarih = null;
+
+            if (bazKasa != null)
+            {
+                baslangicToplam = bazKasa.KasaToplam ?? 0m;
+                baslangicEk = bazKasa.KasaEk ?? 0m;
+                int ky = bazKasa.KasaYil ?? DateTime.Now.Year;
+                int ka = Math.Max(1, Math.Min(12, bazKasa.AyKodu ?? 1));
+                baslangicTarih = new DateTime(ky, ka, 1);
+                kaynakBilgi = $"{bazKasa.KasaAy} {ky} devir bakiyesi baz alındı";
+            }
+            else
             {
                 var acilis = db.AcilisBakiyes.AsNoTracking().FirstOrDefault(x => x.BinaID == BinaID);
-                decimal acilisTutar = acilis?.ToplamTutar ?? 0m;
-
-                decimal tumMakbuz = (from ms in db.MakbuzSatirs.AsNoTracking()
-                                     join m in db.Makbuzs.AsNoTracking() on ms.MakbuzID equals m.MakbuzID
-                                     where m.BinaID == BinaID && m.Durum == "A" && ms.Durum == "A"
-                                     select ms.Tutar).Sum() ?? 0m;
-                decimal tumTahsilat = db.Tahsilats.AsNoTracking()
-                    .Where(x => x.BinaID == BinaID && x.Durum == "A")
-                    .Sum(x => (decimal?)x.TahsilatTutar) ?? 0m;
-                decimal tumGider = db.Giders.AsNoTracking()
-                    .Where(x => x.BinaID == BinaID && x.Durum == "A")
-                    .Sum(x => (decimal?)x.GiderTutar) ?? 0m;
-
-                return acilisTutar + tumMakbuz + tumTahsilat - tumGider;
+                baslangicToplam = acilis?.ToplamTutar ?? 0m;
+                baslangicEk = acilis?.EkTutar ?? 0m;
+                kaynakBilgi = "Açılış bakiyesi baz alındı (önceki dönem kasası yok)";
             }
 
-            int kasaYil = sonKasa.KasaYil ?? currentYear;
-            int kasaAy = sonKasa.AyKodu ?? currentMonth;
-            DateTime kasaBaslangic = new DateTime(kasaYil, Math.Max(1, Math.Min(12, kasaAy)), 1);
+            var makbuzQuery = from ms in db.MakbuzSatirs.AsNoTracking()
+                              join m in db.Makbuzs.AsNoTracking() on ms.MakbuzID equals m.MakbuzID
+                              where m.BinaID == BinaID && m.Durum == "A" && ms.Durum == "A" && m.MakbuzTarihi != null
+                              select new { m.MakbuzTarihi, ms.Tutar, ms.EkMiAidatMi };
 
-            decimal sonrakiMakbuz = (from ms in db.MakbuzSatirs.AsNoTracking()
-                                     join m in db.Makbuzs.AsNoTracking() on ms.MakbuzID equals m.MakbuzID
-                                     where m.BinaID == BinaID && m.Durum == "A" && ms.Durum == "A"
-                                           && m.MakbuzTarihi != null && m.MakbuzTarihi.Value >= kasaBaslangic
-                                     select ms.Tutar).Sum() ?? 0m;
+            if (baslangicTarih.HasValue)
+                makbuzQuery = makbuzQuery.Where(x => x.MakbuzTarihi.Value >= baslangicTarih.Value);
+            if (bitis.HasValue)
+                makbuzQuery = makbuzQuery.Where(x => x.MakbuzTarihi.Value <= bitis.Value);
 
-            decimal sonrakiTahsilat = db.Tahsilats.AsNoTracking()
-                .Where(x => x.BinaID == BinaID && x.Durum == "A"
-                            && x.TahsilatTarih != null && x.TahsilatTarih.Value >= kasaBaslangic)
-                .Sum(x => (decimal?)x.TahsilatTutar) ?? 0m;
+            var makbuzList = makbuzQuery.Select(x => new { x.Tutar, x.EkMiAidatMi }).ToList();
+            decimal makbuzToplam = makbuzList.Sum(x => x.Tutar ?? 0m);
+            decimal makbuzEk = makbuzList.Where(x => x.EkMiAidatMi == "E").Sum(x => x.Tutar ?? 0m);
 
-            decimal sonrakiGider = db.Giders.AsNoTracking()
-                .Where(x => x.BinaID == BinaID && x.Durum == "A"
-                            && x.GiderTarih != null && x.GiderTarih.Value >= kasaBaslangic)
-                .Sum(x => (decimal?)x.GiderTutar) ?? 0m;
+            var tahsilatQuery = db.Tahsilats.AsNoTracking()
+                .Where(x => x.BinaID == BinaID && x.Durum == "A" && x.TahsilatTarih != null);
+            if (baslangicTarih.HasValue)
+                tahsilatQuery = tahsilatQuery.Where(x => x.TahsilatTarih.Value >= baslangicTarih.Value);
+            if (bitis.HasValue)
+                tahsilatQuery = tahsilatQuery.Where(x => x.TahsilatTarih.Value <= bitis.Value);
 
-            return (sonKasa.KasaToplam ?? 0m) + sonrakiMakbuz + sonrakiTahsilat - sonrakiGider;
+            var tahsilatList = tahsilatQuery.Select(x => new { x.TahsilatTutar, x.DemirbasMi }).ToList();
+            decimal tahsilatToplam = tahsilatList.Sum(x => x.TahsilatTutar ?? 0m);
+            decimal tahsilatEk = tahsilatList.Where(x => x.DemirbasMi == true).Sum(x => x.TahsilatTutar ?? 0m);
+
+            var giderQuery = db.Giders.AsNoTracking()
+                .Where(x => x.BinaID == BinaID && x.Durum == "A" && x.GiderTarih != null);
+            if (baslangicTarih.HasValue)
+                giderQuery = giderQuery.Where(x => x.GiderTarih.Value >= baslangicTarih.Value);
+            if (bitis.HasValue)
+                giderQuery = giderQuery.Where(x => x.GiderTarih.Value <= bitis.Value);
+
+            var giderList = giderQuery.Select(x => new { x.GiderTutar, x.GiderTuruID }).ToList();
+            decimal giderToplam = giderList.Sum(x => x.GiderTutar ?? 0m);
+            decimal giderEk = giderList.Where(x => x.GiderTuruID == 6).Sum(x => x.GiderTutar ?? 0m);
+
+            decimal toplamKasa = baslangicToplam + makbuzToplam + tahsilatToplam - giderToplam;
+            demirbasKasa = baslangicEk + makbuzEk + tahsilatEk - giderEk;
+            aidatKasa = toplamKasa - demirbasKasa;
+            return toplamKasa;
+        }
+
+        [HttpGet]
+        public JsonResult TarihBazliKasaGetir(DateTime? tarih)
+        {
+            if (Request.Cookies["KullaniciBilgileri"] == null)
+            {
+                return Json(new { ok = false, mesaj = "Oturum süresi doldu." }, JsonRequestBehavior.AllowGet);
+            }
+
+            HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
+            int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
+
+            DateTime hedef = (tarih ?? DateTime.Now).Date;
+            decimal aidatKasa, demirbasKasa;
+            string kaynak;
+            decimal toplamKasa = TarihliKasaHesapla(BinaID, hedef, out aidatKasa, out demirbasKasa, out kaynak);
+
+            return Json(new
+            {
+                ok = true,
+                tarih = hedef.ToString("dd.MM.yyyy"),
+                toplamKasa = Math.Round(toplamKasa, 2),
+                aidatKasa = Math.Round(aidatKasa, 2),
+                demirbasKasa = Math.Round(demirbasKasa, 2),
+                kaynak = kaynak
+            }, JsonRequestBehavior.AllowGet);
         }
 
         public ActionResult FinansalRiskAnalizi(int? yil)
@@ -2747,7 +2801,11 @@ namespace ApartmanAidatTakip.Controllers
             vm.YillikEkstraGider = vm.AylikVeriler.Sum(x => x.EkstraGider);
             vm.YillikToplamGider = vm.YillikSabitGider + vm.YillikEkstraGider;
 
-            vm.GuncelKasa = GuncelKasaBakiyesiHesapla(BinaID);
+            decimal aidatKasa, demirbasKasa;
+            string kasaKaynak;
+            vm.GuncelKasa = TarihliKasaHesapla(BinaID, null, out aidatKasa, out demirbasKasa, out kasaKaynak);
+            vm.GuncelAidatKasasi = aidatKasa;
+            vm.GuncelDemirbasKasasi = demirbasKasa;
 
             // 5. Daireler, Borç Yaşlandırma ve En Riskli Daireler
             var bina = db.Binalars.AsNoTracking().FirstOrDefault(x => x.BinaID == BinaID);

@@ -245,8 +245,8 @@
                         <div class="risk-metric-label">@Model.SeciliYil Toplam Gelir</div>
                         <div class="risk-metric-value text-success">@Model.YillikToplamGelir.ToString("N2", tr) @tl</div>
                         <div class="kpi-sub-pills">
-                            <span class="kpi-sub-pill">Aidat: @Model.YillikAidatGelir.ToString("N0", tr) @tl</span>
-                            <span class="kpi-sub-pill">Ek: @Model.YillikDemirbasGelir.ToString("N0", tr) @tl</span>
+                            <span class="kpi-sub-pill">Aidat: @Model.YillikAidatGelir.ToString("N2", tr) @tl</span>
+                            <span class="kpi-sub-pill">Ek: @Model.YillikDemirbasGelir.ToString("N2", tr) @tl</span>
                         </div>
                     </div>
                 </div>
@@ -264,8 +264,8 @@
                         <div class="risk-metric-label">@Model.SeciliYil Toplam Gider</div>
                         <div class="risk-metric-value text-danger">@Model.YillikToplamGider.ToString("N2", tr) @tl</div>
                         <div class="kpi-sub-pills">
-                            <span class="kpi-sub-pill">Sabit: @Model.YillikSabitGider.ToString("N0", tr) @tl</span>
-                            <span class="kpi-sub-pill">Ekstra: @Model.YillikEkstraGider.ToString("N0", tr) @tl</span>
+                            <span class="kpi-sub-pill">Sabit: @Model.YillikSabitGider.ToString("N2", tr) @tl</span>
+                            <span class="kpi-sub-pill">Ekstra: @Model.YillikEkstraGider.ToString("N2", tr) @tl</span>
                         </div>
                     </div>
                 </div>
@@ -283,7 +283,9 @@
                         <div class="risk-metric-label">Güncel Kasa</div>
                         <div class="risk-metric-value @(Model.GuncelKasa >= 0 ? "text-primary" : "text-danger")">@Model.GuncelKasa.ToString("N2", tr) @tl</div>
                         <div class="kpi-sub-pills">
-                            <span class="kpi-sub-pill">Sabit dayanım: <strong>@Model.KasaSabitGiderAy.ToString("0.0", tr) ay</strong></span>
+                            <span class="kpi-sub-pill">Aidat: @Model.GuncelAidatKasasi.ToString("N2", tr) @tl</span>
+                            <span class="kpi-sub-pill">Demirbaş: @Model.GuncelDemirbasKasasi.ToString("N2", tr) @tl</span>
+                            <span class="kpi-sub-pill">Dayanım: <strong>@Model.KasaSabitGiderAy.ToString("0.0", tr) ay</strong></span>
                         </div>
                     </div>
                 </div>
@@ -366,8 +368,8 @@
                             <div class="progress-bar @barClass" role="progressbar" style="width: @barPct%"></div>
                         </div>
                         <div class="d-flex justify-content-between small text-muted mt-1">
-                            <span>Tahmini Gelir: <strong class="text-success">@Model.TahminiGerceklesenAylikGelir.ToString("N0", tr) @tl</strong></span>
-                            <span>Tahmini Gider: <strong class="text-danger">@Model.AylikTahminiToplamGider.ToString("N0", tr) @tl</strong></span>
+                            <span>Tahmini Gelir: <strong class="text-success">@Model.TahminiGerceklesenAylikGelir.ToString("N2", tr) @tl</strong></span>
+                            <span>Tahmini Gider: <strong class="text-danger">@Model.AylikTahminiToplamGider.ToString("N2", tr) @tl</strong></span>
                         </div>
                     </div>
 
@@ -375,21 +377,21 @@
                         <div class="col-6 col-md-3">
                             <div class="mini-stat-box">
                                 <div class="mini-stat-label">Beklenen Aidat</div>
-                                <div class="mini-stat-val">@Model.BeklenenAylikAidatGeliri.ToString("N0", tr) @tl</div>
-                                <small class="text-muted">@Model.OdemeYapacakDaireSayisi daire × @Model.BirimAylikAidat.ToString("N0", tr) @tl</small>
+                                <div class="mini-stat-val">@Model.BeklenenAylikAidatGeliri.ToString("N2", tr) @tl</div>
+                                <small class="text-muted">@Model.OdemeYapacakDaireSayisi daire × @Model.BirimAylikAidat.ToString("N2", tr) @tl</small>
                             </div>
                         </div>
                         <div class="col-6 col-md-3">
                             <div class="mini-stat-box">
                                 <div class="mini-stat-label">Sabit Gider Yükü</div>
-                                <div class="mini-stat-val text-danger">@Model.AylikSabitGiderToplami.ToString("N0", tr) @tl</div>
+                                <div class="mini-stat-val text-danger">@Model.AylikSabitGiderToplami.ToString("N2", tr) @tl</div>
                                 <small class="text-muted">@Model.SabitGiderler.Count kalem / ay</small>
                             </div>
                         </div>
                         <div class="col-6 col-md-3">
                             <div class="mini-stat-box">
                                 <div class="mini-stat-label">Ort. Ekstra Gider</div>
-                                <div class="mini-stat-val text-warning">@Model.AylikOrtEkstraGider.ToString("N0", tr) @tl</div>
+                                <div class="mini-stat-val text-warning">@Model.AylikOrtEkstraGider.ToString("N2", tr) @tl</div>
                                 <small class="text-muted">@Model.SeciliYil aylık ort.</small>
                             </div>
                         </div>
@@ -406,7 +408,7 @@
                     {
                         <div class="alert alert-danger mt-2 mb-0 py-2 px-3 small rounded-3">
                             <i class="bi bi-hourglass-split me-1"></i>
-                            Bu açık hızıyla mevcut kasa (@Model.GuncelKasa.ToString("N0", tr) @tl) yaklaşık <strong>@Model.KasaAcikDayanimAy.ToString("0.0", tr) ay</strong> dayanabilir.
+                            Bu açık hızıyla mevcut kasa (@Model.GuncelKasa.ToString("N2", tr) @tl) yaklaşık <strong>@Model.KasaAcikDayanimAy.ToString("0.0", tr) ay</strong> dayanabilir.
                         </div>
                     }
                 </div>
@@ -650,6 +652,127 @@
             </div>
         </div>
     </div>
+
+    <!-- PLANLANAN HARCAMA & TAKSİT SİMÜLATÖRÜ + TARİHE GÖRE KASA SORGULAMA -->
+    <div class="row g-3 mt-3">
+        <div class="col-12 col-xl-7">
+            <div class="card analiz-card h-100 mb-0">
+                <div class="card-body p-3">
+                    <div class="analiz-card-header">
+                        <div class="analiz-title-wrap">
+                            <span class="analiz-title-icon bg-primary bg-opacity-10 text-primary">
+                                <i class="bi bi-sliders"></i>
+                            </span>
+                            <div>
+                                <h5 class="card-title mb-0 p-0">Planlanan Harcama &amp; Taksit Simülatörü</h5>
+                                <small class="text-muted">Yapılacak bir ödemeyi Demirbaş + Aidat kasasından bölüştürüp peşin veya taksitli test edin</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6 col-md-4">
+                            <label class="form-label small fw-semibold mb-1">Toplam Ödeme (@tl)</label>
+                            <input type="number" id="simToplam" class="form-control form-control-sm" value="50000" min="0" step="500" />
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label small fw-semibold mb-1">Demirbaş Kasasından (@tl)</label>
+                            <input type="number" id="simDemirbas" class="form-control form-control-sm" value="0" min="0" step="500" />
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label small fw-semibold mb-1">Aidat Kasasından (@tl)</label>
+                            <input type="number" id="simAidat" class="form-control form-control-sm" value="50000" min="0" step="500" />
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" id="btnSimOnceDemirbas">
+                            Önce Demirbaştan Kullan, Kalanı Aidata Aktar
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" id="btnSimTumuAidat">
+                            Tamamı Aidattan
+                        </button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill" id="btnSimTumuDemirbas">
+                            Tamamı Demirbaştan
+                        </button>
+                    </div>
+
+                    <div class="row g-2 mb-3">
+                        <div class="col-6 col-md-4">
+                            <label class="form-label small fw-semibold mb-1">Aidat Ödeme Şekli</label>
+                            <select id="simOdemeTipi" class="form-select form-select-sm">
+                                <option value="pesin">Peşin (Tek Ödeme)</option>
+                                <option value="taksit" selected>Taksitli Ödeme</option>
+                            </select>
+                        </div>
+                        <div class="col-6 col-md-4" id="simTaksitWrap">
+                            <label class="form-label small fw-semibold mb-1">Taksit Sayısı (Ay)</label>
+                            <input type="number" id="simTaksitSayisi" class="form-control form-control-sm" value="6" min="2" max="24" />
+                        </div>
+                        <div class="col-12 col-md-4">
+                            <label class="form-label small fw-semibold mb-1">Daire Başı Ek Toplanacak (@tl)</label>
+                            <input type="number" id="simDaireBasiEk" class="form-control form-control-sm" value="0" min="0" step="100" />
+                        </div>
+                    </div>
+
+                    <div id="simYorumKutusu" class="alert alert-info py-2 px-3 small rounded-3 mb-3"></div>
+                    <div id="chartSimulasyon" style="min-height: 230px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-12 col-xl-5">
+            <div class="card analiz-card h-100 mb-0">
+                <div class="card-body p-3">
+                    <div class="analiz-card-header">
+                        <div class="analiz-title-wrap">
+                            <span class="analiz-title-icon bg-info bg-opacity-10 text-info">
+                                <i class="bi bi-calendar-check"></i>
+                            </span>
+                            <div>
+                                <h5 class="card-title mb-0 p-0">Belirli Tarihteki Kasa Sorgula</h5>
+                                <small class="text-muted">O ayın devir bakiyesi üzerinden hızlı tarih bazlı kasa hesabı</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2 align-items-end mb-3">
+                        <div class="flex-grow-1">
+                            <label for="kasaTarihInput" class="form-label small fw-semibold mb-1">Tarih Seçin</label>
+                            <input type="date" id="kasaTarihInput" class="form-control form-control-sm" value="@DateTime.Now.ToString("yyyy-MM-dd")" />
+                        </div>
+                        <button type="button" id="btnKasaTarihSorgula" class="btn btn-sm btn-primary px-3">
+                            <i class="bi bi-search me-1"></i> Hesapla
+                        </button>
+                    </div>
+
+                    <div id="tarihKasaSonuc" class="denge-bar-wrap mb-0">
+                        <div class="text-muted small mb-2" id="tkKaynak">Tarih seçip "Hesapla" butonuna basın.</div>
+                        <div class="row g-2">
+                            <div class="col-12">
+                                <div class="mini-stat-box text-center">
+                                    <div class="mini-stat-label" id="tkBaslik">Seçili Tarihte Toplam Kasa</div>
+                                    <div class="mini-stat-val fs-4 text-primary" id="tkToplam">-</div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="mini-stat-box text-center">
+                                    <div class="mini-stat-label">Aidat Kasası</div>
+                                    <div class="mini-stat-val text-success" id="tkAidat">-</div>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <div class="mini-stat-box text-center">
+                                    <div class="mini-stat-label">Demirbaş Kasası</div>
+                                    <div class="mini-stat-val text-info" id="tkDemirbas">-</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 </section>
 
 <script>
@@ -657,6 +780,15 @@
         var aylikVeriler = @Html.Raw(aylikJson);
         var giderTurleri = @Html.Raw(turDagilimJson);
         var saglikSkoru = @Model.SaglikSkoru;
+        var simVeri = {
+            guncelKasa: @Model.GuncelKasa.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            aidatKasa: @Model.GuncelAidatKasasi.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            demirbasKasa: @Model.GuncelDemirbasKasasi.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            aylikNet: @Model.AylikNetOngoru.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            aylikSabit: @Model.AylikSabitGiderToplami.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            daireSayisi: @Model.OdemeYapacakDaireSayisi
+        };
+        var simChart = null;
         var borcYaslandirma = [
             @Model.BorcsuzDaireSayisi,
             @Model.BirAyBorcluSayisi,
@@ -669,7 +801,11 @@
         }
 
         function formatTL(val) {
-            return new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(val) + ' ₺';
+            return new Intl.NumberFormat('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(val) + ' ₺';
+        }
+
+        function yuvarla2(val) {
+            return Math.round((Number(val) || 0) * 100) / 100;
         }
 
         var charts = [];
@@ -714,10 +850,10 @@
 
             // 2. Aylık Gelir vs Sabit & Ekstra Gider
             var aylar = aylikVeriler.map(function (x) { return x.AyAdi; });
-            var gelirSeri = aylikVeriler.map(function (x) { return Math.round(x.ToplamGelir); });
-            var sabitSeri = aylikVeriler.map(function (x) { return Math.round(x.SabitGider); });
-            var ekstraSeri = aylikVeriler.map(function (x) { return Math.round(x.EkstraGider); });
-            var netSeri = aylikVeriler.map(function (x) { return Math.round(x.NetFark); });
+            var gelirSeri = aylikVeriler.map(function (x) { return yuvarla2(x.ToplamGelir); });
+            var sabitSeri = aylikVeriler.map(function (x) { return yuvarla2(x.SabitGider); });
+            var ekstraSeri = aylikVeriler.map(function (x) { return yuvarla2(x.EkstraGider); });
+            var netSeri = aylikVeriler.map(function (x) { return yuvarla2(x.NetFark); });
 
             var cAylik = new ApexCharts(document.querySelector('#chartAylikGelirGider'), {
                 series: [
@@ -741,7 +877,7 @@
             charts.push(cAylik);
 
             // 3. Kasa Devir Bakiyesi Seyri
-            var kasaSeri = aylikVeriler.map(function (x) { return x.KasaBakiye !== null ? Math.round(x.KasaBakiye) : null; });
+            var kasaSeri = aylikVeriler.map(function (x) { return x.KasaBakiye !== null ? yuvarla2(x.KasaBakiye) : null; });
             var cKasa = new ApexCharts(document.querySelector('#chartKasaSeyri'), {
                 series: [{ name: 'Dönem Kasası', data: kasaSeri }],
                 chart: { height: 320, type: 'area', background: 'transparent', toolbar: { show: false } },
@@ -762,7 +898,7 @@
             if (giderTurleri.length > 0) {
                 var turRenkler = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4', '#ec4899', '#84cc16', '#f97316', '#64748b'];
                 var cTur = new ApexCharts(document.querySelector('#chartGiderTurleri'), {
-                    series: giderTurleri.map(function (x) { return Math.round(x.Tutar); }),
+                    series: giderTurleri.map(function (x) { return yuvarla2(x.Tutar); }),
                     labels: giderTurleri.map(function (x) { return x.TurAdi; }),
                     chart: { type: 'donut', height: 370, background: 'transparent' },
                     colors: turRenkler,
@@ -859,6 +995,192 @@
                         r.style.display = (!q || hay.indexOf(q) !== -1) ? '' : 'none';
                     });
                 });
+            }
+
+            // Simülatör mantığı
+            var elToplam = document.getElementById('simToplam');
+            var elDemirbas = document.getElementById('simDemirbas');
+            var elAidat = document.getElementById('simAidat');
+            var elTip = document.getElementById('simOdemeTipi');
+            var elTaksit = document.getElementById('simTaksitSayisi');
+            var elTaksitWrap = document.getElementById('simTaksitWrap');
+            var elEk = document.getElementById('simDaireBasiEk');
+            var elYorum = document.getElementById('simYorumKutusu');
+
+            function guncelleSimulasyon() {
+                if (!elToplam) return;
+                var toplam = Math.max(0, parseFloat(elToplam.value) || 0);
+                var demirbasPay = Math.max(0, parseFloat(elDemirbas.value) || 0);
+                var aidatPay = Math.max(0, parseFloat(elAidat.value) || 0);
+                var tip = elTip.value;
+                var taksit = tip === 'pesin' ? 1 : Math.max(2, Math.min(24, parseInt(elTaksit.value, 10) || 6));
+                elTaksitWrap.style.display = tip === 'pesin' ? 'none' : '';
+                var daireBasiEk = Math.max(0, parseFloat(elEk.value) || 0);
+                var ekToplamGelir = daireBasiEk * Math.max(1, simVeri.daireSayisi);
+
+                var demirbasKalan = simVeri.demirbasKasa + ekToplamGelir - demirbasPay;
+                var aidatBaslangic = simVeri.aidatKasa;
+                if (demirbasKalan < 0) {
+                    // Demirbaş yetmezse eksi fark aidat kasasına yüklenir
+                    aidatBaslangic += demirbasKalan;
+                }
+
+                var aylarEtiket = ['Başlangıç'];
+                var bazSeri = [yuvarla2(simVeri.guncelKasa)];
+                var simSeri = [yuvarla2(simVeri.demirbasKasa + ekToplamGelir - demirbasPay + simVeri.aidatKasa)];
+
+                var aylikTaksit = aidatPay / taksit;
+                var ufuk = Math.max(6, taksit);
+                var minAidatKasa = aidatBaslangic - (tip === 'pesin' ? aidatPay : 0);
+                var eksiyeDustuguAy = (tip === 'pesin' && minAidatKasa < 0) ? 0 : -1;
+
+                var bazKasa = simVeri.guncelKasa;
+                var simAidatKasa = aidatBaslangic;
+                if (tip === 'pesin') simAidatKasa -= aidatPay;
+
+                for (var i = 1; i <= ufuk; i++) {
+                    aylarEtiket.push(i + '. Ay');
+                    bazKasa += simVeri.aylikNet;
+                    simAidatKasa += simVeri.aylikNet - (i <= taksit && tip === 'taksit' ? aylikTaksit : 0);
+
+                    if (simAidatKasa < minAidatKasa) minAidatKasa = simAidatKasa;
+                    if (simAidatKasa < 0 && eksiyeDustuguAy === -1) eksiyeDustuguAy = i;
+
+                    bazSeri.push(yuvarla2(bazKasa));
+                    simSeri.push(yuvarla2(simAidatKasa + Math.max(0, demirbasKalan)));
+                }
+
+                var yorum = '';
+                var alertSinif = 'alert-success';
+                if (demirbasPay + aidatPay !== toplam && toplam > 0) {
+                    yorum += '<strong>Not:</strong> Demirbaş + Aidat toplamı (' + formatTL(demirbasPay + aidatPay) + ') planlanan tutardan (' + formatTL(toplam) + ') farklı. ';
+                }
+                if (demirbasKalan < 0) {
+                    yorum += 'Demirbaş kasası (' + formatTL(simVeri.demirbasKasa + ekToplamGelir) + ') bu payı tek başına karşılamıyor, <strong>' + formatTL(Math.abs(demirbasKalan)) + '</strong> açık aidat kasasına yansıtıldı. ';
+                }
+
+                if (eksiyeDustuguAy !== -1) {
+                    alertSinif = 'alert-danger';
+                    var gerekenEk = Math.ceil(Math.abs(minAidatKasa) / Math.max(1, simVeri.daireSayisi));
+                    yorum += '<strong>Kasa Karşılamıyor:</strong> Aidat kasası ' + (eksiyeDustuguAy === 0 ? 'ödeme anında' : eksiyeDustuguAy + '. ayda') +
+                        ' eksiye düşüyor (en düşük ' + formatTL(minAidatKasa) + '). ';
+                    if (tip === 'pesin') {
+                        yorum += 'Taksitli ödemeye geçmek veya daire başı en az <strong>' + formatTL(gerekenEk) + '</strong> ek toplamak gerekir.';
+                    } else {
+                        yorum += 'Taksit sayısını artırmak veya daire başı en az <strong>' + formatTL(gerekenEk) + '</strong> ek toplamak gerekir.';
+                    }
+                } else if (minAidatKasa < simVeri.aylikSabit) {
+                    alertSinif = 'alert-warning';
+                    yorum += '<strong>Sınırda Karşılıyor:</strong> Ödeme yapılabilir ancak aidat kasası en düşük <strong>' + formatTL(minAidatKasa) +
+                        '</strong> seviyesine (1 aylık sabit giderin altına) iniyor; beklenmedik ekstra giderde sıkışıklık olabilir.';
+                } else {
+                    alertSinif = 'alert-success';
+                    yorum += '<strong>Rahatlıkla Karşılar:</strong> ' +
+                        (tip === 'taksit' ? (taksit + ' ay × ' + formatTL(aylikTaksit) + ' taksitle ') : 'Peşin ödemede ') +
+                        'kasa güvenli tamponunu koruyor (en düşük aidat kasası: <strong>' + formatTL(minAidatKasa) + '</strong>).';
+                }
+
+                elYorum.className = 'alert py-2 px-3 small rounded-3 mb-3 ' + alertSinif;
+                elYorum.innerHTML = yorum;
+
+                var dark = isDark();
+                var textColor = dark ? '#e4e6eb' : '#444444';
+                var mutedColor = dark ? '#9aa3b2' : '#6c757d';
+                var gridColor = dark ? '#2c3242' : '#e9ecef';
+
+                if (simChart) { try { simChart.destroy(); } catch (e) { } }
+                simChart = new ApexCharts(document.querySelector('#chartSimulasyon'), {
+                    series: [
+                        { name: 'Ödeme Olmazsa Kasa', data: bazSeri },
+                        { name: 'Ödeme Sonrası Kasa', data: simSeri }
+                    ],
+                    chart: { type: 'line', height: 230, background: 'transparent', toolbar: { show: false } },
+                    stroke: { width: [2, 3], dashArray: [5, 0], curve: 'smooth' },
+                    colors: ['#6c757d', eksiyeDustuguAy !== -1 ? '#dc3545' : '#198754'],
+                    xaxis: { categories: aylarEtiket, labels: { style: { colors: mutedColor } } },
+                    yaxis: { labels: { style: { colors: mutedColor }, formatter: formatTL } },
+                    grid: { borderColor: gridColor },
+                    legend: { labels: { colors: textColor } },
+                    theme: { mode: dark ? 'dark' : 'light' },
+                    tooltip: { y: { formatter: formatTL } }
+                });
+                simChart.render();
+            }
+
+            if (elToplam) {
+                elToplam.addEventListener('input', function () {
+                    var t = Math.max(0, parseFloat(elToplam.value) || 0);
+                    var d = Math.min(t, Math.max(0, parseFloat(elDemirbas.value) || 0));
+                    elDemirbas.value = d;
+                    elAidat.value = Math.max(0, t - d);
+                    guncelleSimulasyon();
+                });
+                elDemirbas.addEventListener('input', function () {
+                    var t = Math.max(0, parseFloat(elToplam.value) || 0);
+                    var d = Math.min(t, Math.max(0, parseFloat(elDemirbas.value) || 0));
+                    elAidat.value = Math.max(0, t - d);
+                    guncelleSimulasyon();
+                });
+                elAidat.addEventListener('input', function () {
+                    var t = Math.max(0, parseFloat(elToplam.value) || 0);
+                    var a = Math.min(t, Math.max(0, parseFloat(elAidat.value) || 0));
+                    elDemirbas.value = Math.max(0, t - a);
+                    guncelleSimulasyon();
+                });
+                [elTip, elTaksit, elEk].forEach(function (el) {
+                    el.addEventListener('input', guncelleSimulasyon);
+                    el.addEventListener('change', guncelleSimulasyon);
+                });
+
+                document.getElementById('btnSimOnceDemirbas').addEventListener('click', function () {
+                    var t = Math.max(0, parseFloat(elToplam.value) || 0);
+                    var d = Math.max(0, Math.min(t, simVeri.demirbasKasa));
+                    elDemirbas.value = yuvarla2(d);
+                    elAidat.value = yuvarla2(t - d);
+                    guncelleSimulasyon();
+                });
+                document.getElementById('btnSimTumuAidat').addEventListener('click', function () {
+                    var t = Math.max(0, parseFloat(elToplam.value) || 0);
+                    elDemirbas.value = 0;
+                    elAidat.value = t;
+                    guncelleSimulasyon();
+                });
+                document.getElementById('btnSimTumuDemirbas').addEventListener('click', function () {
+                    var t = Math.max(0, parseFloat(elToplam.value) || 0);
+                    elDemirbas.value = t;
+                    elAidat.value = 0;
+                    guncelleSimulasyon();
+                });
+
+                guncelleSimulasyon();
+            }
+
+            // Tarihe göre kasa sorgulama
+            var btnKasa = document.getElementById('btnKasaTarihSorgula');
+            function sorgulaTarihKasa() {
+                var tarihVal = document.getElementById('kasaTarihInput').value;
+                if (!tarihVal) return;
+                document.getElementById('tkKaynak').textContent = 'Hesaplanıyor...';
+                fetch('/Raporlar/TarihBazliKasaGetir?tarih=' + encodeURIComponent(tarihVal))
+                    .then(function (r) { return r.json(); })
+                    .then(function (res) {
+                        if (!res.ok) {
+                            document.getElementById('tkKaynak').textContent = res.mesaj || 'Hata oluştu.';
+                            return;
+                        }
+                        document.getElementById('tkBaslik').textContent = res.tarih + ' Tarihinde Toplam Kasa';
+                        document.getElementById('tkToplam').textContent = formatTL(res.toplamKasa);
+                        document.getElementById('tkAidat').textContent = formatTL(res.aidatKasa);
+                        document.getElementById('tkDemirbas').textContent = formatTL(res.demirbasKasa);
+                        document.getElementById('tkKaynak').textContent = res.kaynak;
+                    })
+                    .catch(function () {
+                        document.getElementById('tkKaynak').textContent = 'Sorgu sırasında hata oluştu.';
+                    });
+            }
+            if (btnKasa) {
+                btnKasa.addEventListener('click', sorgulaTarihKasa);
+                sorgulaTarihKasa();
             }
         });
     })();
