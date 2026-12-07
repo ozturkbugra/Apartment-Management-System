@@ -116,6 +116,7 @@ namespace ApartmanAidatTakip.Controllers
             
             HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
             int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
+            ViewBag.Yillar = RaporYillariGetir(BinaID);
             if (ilk != null && son != null)
             {
                 ViewBag.tarihdeger1 = ilk.Value.ToString("yyyy-MM-dd");
@@ -884,6 +885,7 @@ namespace ApartmanAidatTakip.Controllers
             Sabit();
             HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
             int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
+            ViewBag.Yillar = RaporYillariGetir(BinaID);
             if (ilk != null && son != null)
             {
                 ViewBag.tarihdeger1 = ilk.Value.ToString("yyyy-MM-dd");
@@ -1223,6 +1225,7 @@ namespace ApartmanAidatTakip.Controllers
             Sabit();
             HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
             int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
+            ViewBag.Yillar = RaporYillariGetir(BinaID);
             ViewBag.GiderTuru = db.GiderTurus.OrderBy(x => x.GiderTuruAdi).ToList();
             if (ilk != null && son != null && GiderTuruID != null)
             {
@@ -1422,6 +1425,7 @@ namespace ApartmanAidatTakip.Controllers
 
             HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
             int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
+            ViewBag.Yillar = RaporYillariGetir(BinaID);
 
             // View tarafında tarih inputlarının boş kalmaması için değerleri gönderiyoruz
             ViewBag.tarihdeger1 = ilk?.ToString("yyyy-MM-dd") ?? DateTime.Now.ToString("yyyy-MM-dd");

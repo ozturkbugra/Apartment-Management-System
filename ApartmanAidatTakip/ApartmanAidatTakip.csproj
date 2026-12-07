@@ -810,6 +810,7 @@
     <Content Include="Views\AnaSayfa\Tahsilat.cshtml" />
     <Content Include="Views\AnaSayfa\BorcluDaireler.cshtml" />
     <Content Include="Views\Raporlar\GelirGider.cshtml" />
+    <Content Include="Views\Raporlar\_HizliDonemFiltre.cshtml" />
     <Content Include="Views\Makbuz\Ara.cshtml" />
     <Content Include="Views\AnaSayfa\AcilisBakiye.cshtml" />
     <Content Include="Views\Raporlar\DetayliGelirGider.cshtml" />

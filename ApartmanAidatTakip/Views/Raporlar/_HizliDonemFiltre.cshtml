@@ -1,0 +1,168 @@
+@{
+    var yillar = ViewBag.Yillar as List<int> ?? new List<int> { DateTime.Now.Year };
+}
+
+<style>
+    .quick-period-bar .form-select-modern {
+        border: 2px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 10px 15px;
+        font-size: 0.95rem;
+        transition: all 0.3s;
+    }
+
+        .quick-period-bar .form-select-modern:focus {
+            border-color: #4f46e5;
+            box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.1);
+        }
+</style>
+
+<div class="quick-period-bar pb-3 mb-3 border-bottom">
+    <div class="row align-items-end g-3">
+        <div class="col-lg-3 col-md-4 col-6">
+            <label class="form-label-custom"><i class="bi bi-calendar3 me-1"></i> Hızlı Yıl</label>
+            <select class="form-select form-select-modern js-hizli-yil">
+                @foreach (var y in yillar)
+                {
+                    <option value="@y" @(y == DateTime.Now.Year ? "selected" : "")>@y</option>
+                }
+            </select>
+        </div>
+        <div class="col-lg-3 col-md-4 col-6">
+            <label class="form-label-custom"><i class="bi bi-calendar-month me-1"></i> Hızlı Ay</label>
+            <select class="form-select form-select-modern js-hizli-ay">
+                <option value="">-- Ay Seçiniz --</option>
+                <option value="1">Ocak</option>
+                <option value="2">Şubat</option>
+                <option value="3">Mart</option>
+                <option value="4">Nisan</option>
+                <option value="5">Mayıs</option>
+                <option value="6">Haziran</option>
+                <option value="7">Temmuz</option>
+                <option value="8">Ağustos</option>
+                <option value="9">Eylül</option>
+                <option value="10">Ekim</option>
+                <option value="11">Kasım</option>
+                <option value="12">Aralık</option>
+            </select>
+        </div>
+        <div class="col-lg-6 col-md-4 d-flex align-items-center">
+            <small class="text-muted">
+                <i class="bi bi-lightning-charge-fill text-warning me-1"></i>
+                Ay ve yıl seçtiğinizde başlangıç ve bitiş tarihleri otomatik dolar ve hızlıca filtrelenir; isterseniz tarih aralığını aşağıdan elle seçebilirsiniz.
+            </small>
+        </div>
+    </div>
+</div>
+
+<script>
+    (function () {
+        function initQuickPeriodBars() {
+            var bars = document.querySelectorAll('.quick-period-bar');
+            for (var b = 0; b < bars.length; b++) {
+                initBar(bars[b]);
+            }
+        }
+
+        function initBar(bar) {
+            if (bar.getAttribute('data-initialized') === '1') return;
+            bar.setAttribute('data-initialized', '1');
+
+            var form = bar.closest('form');
+            if (!form) return;
+
+            var yilSelect = bar.querySelector('.js-hizli-yil');
+            var aySelect = bar.querySelector('.js-hizli-ay');
+            var ilkInput = form.querySelector('input[name="ilk"]');
+            var sonInput = form.querySelector('input[name="son"]');
+
+            if (!yilSelect || !aySelect || !ilkInput || !sonInput) return;
+
+            function pad2(num) {
+                return num < 10 ? '0' + num : String(num);
+            }
+
+            function formatDate(y, m, d) {
+                return y + '-' + pad2(m) + '-' + pad2(d);
+            }
+
+            function lastDayOfMonth(y, m) {
+                return new Date(y, m, 0).getDate();
+            }
+
+            function ensureYearOption(y) {
+                var val = String(y);
+                for (var i = 0; i < yilSelect.options.length; i++) {
+                    if (yilSelect.options[i].value === val) return true;
+                }
+                var opt = document.createElement('option');
+                opt.value = val;
+                opt.text = val;
+                yilSelect.appendChild(opt);
+                return true;
+            }
+
+            function syncFromDates() {
+                var ilkVal = ilkInput.value;
+                var sonVal = sonInput.value;
+                if (!ilkVal || !sonVal) {
+                    aySelect.value = '';
+                    return;
+                }
+
+                var ilkParts = ilkVal.split('-');
+                var sonParts = sonVal.split('-');
+                if (ilkParts.length !== 3 || sonParts.length !== 3) {
+                    aySelect.value = '';
+                    return;
+                }
+
+                var y1 = parseInt(ilkParts[0], 10);
+                var m1 = parseInt(ilkParts[1], 10);
+                var d1 = parseInt(ilkParts[2], 10);
+                var y2 = parseInt(sonParts[0], 10);
+                var m2 = parseInt(sonParts[1], 10);
+                var d2 = parseInt(sonParts[2], 10);
+
+                if (y1 === y2 && m1 === m2 && d1 === 1 && d2 === lastDayOfMonth(y1, m1)) {
+                    ensureYearOption(y1);
+                    yilSelect.value = String(y1);
+                    aySelect.value = String(m1);
+                } else {
+                    aySelect.value = '';
+                    if (!isNaN(y1) && ensureYearOption(y1)) {
+                        yilSelect.value = String(y1);
+                    }
+                }
+            }
+
+            function applyQuickPeriod() {
+                var y = parseInt(yilSelect.value, 10);
+                var m = parseInt(aySelect.value, 10);
+                if (!y || !m) return;
+
+                ilkInput.value = formatDate(y, m, 1);
+                sonInput.value = formatDate(y, m, lastDayOfMonth(y, m));
+
+                if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit();
+                } else {
+                    form.submit();
+                }
+            }
+
+            syncFromDates();
+
+            aySelect.addEventListener('change', applyQuickPeriod);
+            yilSelect.addEventListener('change', applyQuickPeriod);
+            ilkInput.addEventListener('change', syncFromDates);
+            sonInput.addEventListener('change', syncFromDates);
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initQuickPeriodBars);
+        } else {
+            initQuickPeriodBars();
+        }
+    })();
+</script>
