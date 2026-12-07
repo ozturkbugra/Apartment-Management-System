@@ -1,0 +1,795 @@
+/* ============================================================
+   Admin Paneli - Modern & Ergonomik Tasarım Katmanı
+   ============================================================ */
+
+/* --- Sayfa Başlığı ve Üst Aksiyon Barı --- */
+.admin-page-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.admin-page-header h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #012970;
+    margin: 0;
+}
+
+.admin-page-subtitle {
+    font-size: 0.875rem;
+    color: #6c757d;
+    margin-top: 0.2rem;
+}
+
+/* --- KPI Özet Kartları --- */
+.admin-kpi-card {
+    background: #fff;
+    border: 1px solid rgba(1, 41, 112, 0.08);
+    border-radius: 14px;
+    padding: 1.25rem 1.35rem;
+    box-shadow: 0 4px 18px rgba(1, 41, 112, 0.05);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.admin-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(1, 41, 112, 0.09);
+}
+
+.admin-kpi-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.45rem;
+    flex-shrink: 0;
+}
+
+.admin-kpi-icon.kpi-primary { background: rgba(65, 84, 241, 0.12); color: #4154f1; }
+.admin-kpi-icon.kpi-warning { background: rgba(255, 159, 67, 0.15); color: #e67e22; }
+.admin-kpi-icon.kpi-info    { background: rgba(13, 202, 240, 0.14); color: #0aa2c0; }
+.admin-kpi-icon.kpi-danger  { background: rgba(220, 53, 69, 0.12);  color: #dc3545; }
+.admin-kpi-icon.kpi-success { background: rgba(25, 135, 84, 0.12);  color: #198754; }
+
+.admin-kpi-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #6c757d;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin-bottom: 0.2rem;
+}
+
+.admin-kpi-value {
+    font-size: 1.65rem;
+    font-weight: 700;
+    color: #012970;
+    line-height: 1.15;
+}
+
+.admin-kpi-sub {
+    font-size: 0.78rem;
+    color: #899bbd;
+    margin-top: 0.2rem;
+}
+
+/* --- Ana Yüzey Kartları --- */
+.admin-surface-card {
+    background: #fff;
+    border: 1px solid rgba(1, 41, 112, 0.08);
+    border-radius: 16px;
+    box-shadow: 0 4px 20px rgba(1, 41, 112, 0.05);
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+}
+
+.admin-surface-header {
+    padding: 1.15rem 1.4rem;
+    border-bottom: 1px solid rgba(1, 41, 112, 0.07);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem;
+}
+
+.admin-surface-title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: #012970;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* --- Arama & Filtre Araç Çubuğu --- */
+.admin-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.85rem;
+    background: #fff;
+    border: 1px solid rgba(1, 41, 112, 0.08);
+    border-radius: 14px;
+    padding: 0.9rem 1.15rem;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 2px 12px rgba(1, 41, 112, 0.04);
+}
+
+.admin-search-wrap {
+    position: relative;
+    flex: 1 1 240px;
+    max-width: 360px;
+}
+
+.admin-search-wrap i {
+    position: absolute;
+    left: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #899bbd;
+    font-size: 0.95rem;
+    pointer-events: none;
+}
+
+.admin-search-wrap input {
+    padding-left: 2.3rem;
+    border-radius: 10px;
+    border: 1px solid #dee2e6;
+    font-size: 0.9rem;
+    height: 38px;
+}
+
+.admin-search-wrap input:focus {
+    border-color: #4154f1;
+    box-shadow: 0 0 0 0.2rem rgba(65, 84, 241, 0.14);
+}
+
+.admin-filter-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.admin-filter-pill {
+    border: 1px solid #e0e6ef;
+    background: #f8f9fc;
+    color: #495057;
+    border-radius: 999px;
+    padding: 0.36rem 0.85rem;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.admin-filter-pill:hover {
+    background: #eef1ff;
+    color: #4154f1;
+    border-color: #c5cdfa;
+}
+
+.admin-filter-pill.active {
+    background: #4154f1;
+    color: #fff;
+    border-color: #4154f1;
+    box-shadow: 0 3px 10px rgba(65, 84, 241, 0.25);
+}
+
+.admin-view-toggle .btn {
+    border-radius: 9px;
+    padding: 0.38rem 0.7rem;
+    font-size: 0.88rem;
+}
+
+/* --- Bina Kartları (Tatlı Kart Tasarımı) --- */
+.bina-card {
+    background: #fff;
+    border: 1px solid rgba(1, 41, 112, 0.09);
+    border-radius: 16px;
+    box-shadow: 0 4px 16px rgba(1, 41, 112, 0.05);
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+}
+
+.bina-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 26px rgba(1, 41, 112, 0.1);
+    border-color: rgba(65, 84, 241, 0.25);
+}
+
+.bina-card-accent {
+    height: 4px;
+    width: 100%;
+}
+
+.bina-card-accent.status-ok      { background: linear-gradient(90deg, #198754, #20c997); }
+.bina-card-accent.status-soon    { background: linear-gradient(90deg, #0dcaf0, #4154f1); }
+.bina-card-accent.status-urgent  { background: linear-gradient(90deg, #fd7e14, #ffc107); }
+.bina-card-accent.status-expired { background: linear-gradient(90deg, #dc3545, #b02a37); }
+
+.bina-card-body {
+    padding: 1.15rem 1.25rem 0.9rem;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.bina-card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.85rem;
+}
+
+.bina-card-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-width: 0;
+}
+
+.bina-avatar {
+    width: 42px;
+    height: 42px;
+    border-radius: 11px;
+    background: rgba(65, 84, 241, 0.1);
+    color: #4154f1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.2rem;
+    flex-shrink: 0;
+}
+
+.bina-card-name {
+    font-size: 1.02rem;
+    font-weight: 700;
+    color: #012970;
+    margin: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bina-card-username {
+    font-size: 0.78rem;
+    color: #6c757d;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bina-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.55rem 0.75rem;
+    background: #f8f9fc;
+    border-radius: 11px;
+    padding: 0.75rem 0.85rem;
+    margin-bottom: 0.85rem;
+}
+
+.bina-meta-item {
+    min-width: 0;
+}
+
+.bina-meta-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #899bbd;
+    font-weight: 600;
+}
+
+.bina-meta-val {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: #2c384e;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.bina-address {
+    font-size: 0.8rem;
+    color: #6c757d;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.4rem;
+    margin-bottom: 0.85rem;
+    line-height: 1.35;
+}
+
+.bina-address i {
+    color: #899bbd;
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+
+.bina-progress-wrap {
+    margin-top: auto;
+}
+
+.bina-progress {
+    height: 6px;
+    border-radius: 999px;
+    background: #e9ecef;
+    overflow: hidden;
+}
+
+.bina-card-footer {
+    padding: 0.75rem 1.25rem;
+    background: #fafbfd;
+    border-top: 1px solid rgba(1, 41, 112, 0.06);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+}
+
+/* --- Kalan Gün Rozetleri --- */
+.days-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.3rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.days-badge.badge-ok      { background: rgba(25, 135, 84, 0.12);  color: #146c43; }
+.days-badge.badge-soon    { background: rgba(13, 202, 240, 0.15); color: #087990; }
+.days-badge.badge-urgent  { background: rgba(255, 193, 7, 0.22);  color: #997404; }
+.days-badge.badge-today   { background: rgba(220, 53, 69, 0.16);  color: #b02a37; animation: pulseBadge 1.8s infinite; }
+.days-badge.badge-expired { background: rgba(220, 53, 69, 0.14);  color: #b02a37; }
+
+@keyframes pulseBadge {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.35); }
+    50%      { box-shadow: 0 0 0 5px rgba(220, 53, 69, 0); }
+}
+
+/* --- Modern Tablo --- */
+.admin-table {
+    margin-bottom: 0;
+    vertical-align: middle;
+}
+
+.admin-table thead th {
+    background: #f8f9fc;
+    color: #5c6b89;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 1px solid #e9ecef;
+    padding: 0.85rem 1rem;
+    white-space: nowrap;
+}
+
+.admin-table tbody td {
+    padding: 0.85rem 1rem;
+    font-size: 0.88rem;
+    border-bottom: 1px solid #f1f3f8;
+    color: #2c384e;
+}
+
+.admin-table tbody tr:hover {
+    background-color: rgba(65, 84, 241, 0.03);
+}
+
+.admin-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* --- Bitiş Tarihi Hızlı Güncelleme Modalı --- */
+.date-preset-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.5rem;
+}
+
+@media (max-width: 576px) {
+    .date-preset-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+.date-preset-btn {
+    border: 1px solid #dce2f0;
+    background: #f8f9fc;
+    color: #012970;
+    border-radius: 10px;
+    padding: 0.55rem 0.5rem;
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-align: center;
+}
+
+.date-preset-btn:hover {
+    background: #eef1ff;
+    border-color: #4154f1;
+    color: #4154f1;
+}
+
+.date-preset-btn.active {
+    background: #4154f1;
+    border-color: #4154f1;
+    color: #fff;
+    box-shadow: 0 3px 10px rgba(65, 84, 241, 0.25);
+}
+
+.date-preview-box {
+    background: rgba(65, 84, 241, 0.06);
+    border: 1px dashed rgba(65, 84, 241, 0.35);
+    border-radius: 12px;
+    padding: 0.85rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.admin-empty-state {
+    text-align: center;
+    padding: 2.5rem 1rem;
+    color: #6c757d;
+}
+
+.admin-empty-state i {
+    font-size: 2.4rem;
+    color: #adb5bd;
+    display: block;
+    margin-bottom: 0.6rem;
+}
+
+/* --- Ergonomik Butonlar --- */
+.btn-admin-extend {
+    background: rgba(65, 84, 241, 0.1);
+    color: #4154f1;
+    border: 1px solid rgba(65, 84, 241, 0.2);
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 0.8rem;
+    padding: 0.35rem 0.65rem;
+    transition: all 0.15s ease;
+}
+
+.btn-admin-extend:hover {
+    background: #4154f1;
+    color: #fff;
+    border-color: #4154f1;
+}
+
+.btn-admin-icon {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+}
+
+/* --- Kullanıcı Avatar & Rol Rozetleri --- */
+.user-avatar-circle {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(65, 84, 241, 0.14), rgba(13, 202, 240, 0.14));
+    color: #4154f1;
+    font-weight: 700;
+    font-size: 0.9rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    text-transform: uppercase;
+}
+
+.role-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.25rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.73rem;
+    font-weight: 700;
+}
+
+.role-badge.role-admin { background: rgba(111, 66, 193, 0.13); color: #6f42c1; }
+.role-badge.role-user  { background: rgba(65, 84, 241, 0.11); color: #4154f1; }
+
+/* --- Hareket Tür Rozetleri --- */
+.tur-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    padding: 0.28rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.tur-badge.tur-add    { background: rgba(25, 135, 84, 0.13);  color: #146c43; }
+.tur-badge.tur-update { background: rgba(13, 110, 253, 0.12); color: #0a58ca; }
+.tur-badge.tur-delete { background: rgba(220, 53, 69, 0.13);  color: #b02a37; }
+.tur-badge.tur-other  { background: rgba(108, 117, 125, 0.14); color: #495057; }
+
+.hareket-loading {
+    padding: 3rem 1rem;
+    text-align: center;
+    color: #6c757d;
+}
+
+.admin-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.9rem 1.25rem;
+    border-top: 1px solid rgba(1, 41, 112, 0.07);
+    background: #fafbfd;
+}
+
+/* ============================================================
+   Dark Mode Uyumluluğu
+   ============================================================ */
+html.dark-mode .admin-page-header h1,
+html.dark-mode .admin-kpi-value,
+html.dark-mode .admin-surface-title,
+html.dark-mode .bina-card-name {
+    color: var(--dm-text) !important;
+}
+
+html.dark-mode .admin-page-subtitle,
+html.dark-mode .admin-kpi-label,
+html.dark-mode .admin-kpi-sub,
+html.dark-mode .bina-card-username,
+html.dark-mode .bina-address,
+html.dark-mode .bina-meta-label {
+    color: var(--dm-muted) !important;
+}
+
+html.dark-mode .admin-kpi-card,
+html.dark-mode .admin-surface-card,
+html.dark-mode .admin-toolbar,
+html.dark-mode .bina-card {
+    background: var(--dm-surface) !important;
+    border-color: var(--dm-border) !important;
+    box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28) !important;
+}
+
+html.dark-mode .admin-surface-header,
+html.dark-mode .bina-card-footer {
+    background: var(--dm-surface-2) !important;
+    border-color: var(--dm-border) !important;
+}
+
+html.dark-mode .bina-meta-grid,
+html.dark-mode .admin-table thead th,
+html.dark-mode .date-preset-btn,
+html.dark-mode .admin-filter-pill {
+    background: var(--dm-surface-2) !important;
+    border-color: var(--dm-border) !important;
+    color: var(--dm-text) !important;
+}
+
+html.dark-mode .admin-filter-pill.active,
+html.dark-mode .date-preset-btn.active {
+    background: var(--dm-primary) !important;
+    border-color: var(--dm-primary) !important;
+    color: #fff !important;
+}
+
+html.dark-mode .bina-meta-val,
+html.dark-mode .admin-table tbody td {
+    color: var(--dm-text) !important;
+    border-color: var(--dm-border) !important;
+}
+
+html.dark-mode .admin-table tbody tr:hover {
+    background-color: rgba(109, 139, 255, 0.08) !important;
+}
+
+html.dark-mode .bina-progress {
+    background: var(--dm-border) !important;
+}
+
+html.dark-mode .days-badge.badge-ok      { background: rgba(32, 201, 151, 0.16); color: #5ddab4; }
+html.dark-mode .days-badge.badge-soon    { background: rgba(13, 202, 240, 0.16); color: #6edff6; }
+html.dark-mode .days-badge.badge-urgent  { background: rgba(255, 193, 7, 0.18);  color: #ffda6a; }
+html.dark-mode .days-badge.badge-today,
+html.dark-mode .days-badge.badge-expired { background: rgba(220, 53, 69, 0.22);  color: #ea868f; }
+
+html.dark-mode .btn-admin-extend {
+    background: rgba(109, 139, 255, 0.16);
+    color: #9bb1ff;
+    border-color: rgba(109, 139, 255, 0.3);
+}
+
+html.dark-mode .btn-admin-extend:hover {
+    background: var(--dm-primary);
+    color: #fff;
+}
+
+html.dark-mode .date-preview-box {
+    background: rgba(109, 139, 255, 0.1);
+    border-color: rgba(109, 139, 255, 0.35);
+}
+
+html.dark-mode .admin-pagination {
+    background: var(--dm-surface-2) !important;
+    border-color: var(--dm-border) !important;
+}
+
+html.dark-mode .modal-content {
+    background: var(--dm-surface) !important;
+    color: var(--dm-text) !important;
+    border: 1px solid var(--dm-border) !important;
+}
+
+html.dark-mode .modal-header,
+html.dark-mode .modal-footer {
+    border-color: var(--dm-border) !important;
+}
+
+html.dark-mode .btn-close {
+    filter: invert(1) grayscale(100%) brightness(200%);
+}
+
+html.dark-mode .form-control,
+html.dark-mode .form-select {
+    background-color: var(--dm-surface-2) !important;
+    border-color: var(--dm-border) !important;
+    color: var(--dm-text) !important;
+}
+
+html.dark-mode .form-control::placeholder {
+    color: var(--dm-muted) !important;
+}
+
+html.dark-mode .form-control:focus,
+html.dark-mode .form-select:focus {
+    border-color: var(--dm-primary) !important;
+    box-shadow: 0 0 0 0.2rem rgba(109, 139, 255, 0.2) !important;
+}
+
+html.dark-mode .badge.bg-light {
+    background-color: rgba(255, 255, 255, 0.08) !important;
+    color: var(--dm-text) !important;
+    border-color: var(--dm-border) !important;
+}
+
+html.dark-mode .admin-filter-pill.active .badge.bg-light {
+    background-color: rgba(255, 255, 255, 0.22) !important;
+    color: #fff !important;
+}
+
+html.dark-mode .btn-light {
+    background-color: var(--dm-surface-2) !important;
+    border-color: var(--dm-border) !important;
+    color: var(--dm-text) !important;
+}
+
+html.dark-mode .btn-light:hover {
+    background-color: #2d3347 !important;
+}
+
+html.dark-mode a.btn-outline-success,
+html.dark-mode a.btn-outline-danger,
+html.dark-mode a.btn-outline-warning,
+html.dark-mode a.btn-outline-primary,
+html.dark-mode a.btn-outline-secondary,
+html.dark-mode button.btn-outline-success,
+html.dark-mode button.btn-outline-danger,
+html.dark-mode button.btn-outline-warning,
+html.dark-mode button.btn-outline-primary,
+html.dark-mode button.btn-outline-secondary {
+    color: #ffffff !important;
+}
+
+html.dark-mode a.btn-primary,
+html.dark-mode a.btn-success,
+html.dark-mode a.btn-danger,
+html.dark-mode a.btn-warning,
+html.dark-mode button.btn-primary,
+html.dark-mode button.btn-success,
+html.dark-mode button.btn-danger {
+    color: #ffffff !important;
+}
+
+html.dark-mode .admin-pagination .page-link {
+    background-color: var(--dm-surface) !important;
+    border-color: var(--dm-border) !important;
+    color: var(--dm-text) !important;
+}
+
+html.dark-mode .admin-pagination .page-item.active .page-link {
+    background-color: var(--dm-primary) !important;
+    border-color: var(--dm-primary) !important;
+    color: #ffffff !important;
+}
+
+html.dark-mode .admin-pagination .page-item.disabled .page-link {
+    opacity: 0.45;
+}
+
+html.dark-mode .user-avatar-circle {
+    background: linear-gradient(135deg, rgba(109, 139, 255, 0.22), rgba(13, 202, 240, 0.18));
+    color: #9bb1ff;
+}
+
+html.dark-mode .role-badge.role-admin { background: rgba(163, 112, 247, 0.2); color: #c29ffa; }
+html.dark-mode .role-badge.role-user  { background: rgba(109, 139, 255, 0.2); color: #9bb1ff; }
+
+html.dark-mode .tur-badge.tur-add    { background: rgba(32, 201, 151, 0.18); color: #5ddab4; }
+html.dark-mode .tur-badge.tur-update { background: rgba(109, 139, 255, 0.2); color: #9bb1ff; }
+html.dark-mode .tur-badge.tur-delete { background: rgba(220, 53, 69, 0.22);  color: #ea868f; }
+html.dark-mode .tur-badge.tur-other  { background: rgba(154, 163, 178, 0.16); color: #cbd2dc; }
+
+html.dark-mode .select2-container--default .select2-selection--single {
+    background-color: var(--dm-surface-2) !important;
+    border-color: var(--dm-border) !important;
+    color: var(--dm-text) !important;
+    height: 38px;
+    border-radius: 10px;
+}
+
+html.dark-mode .select2-container--default .select2-selection--single .select2-selection__rendered {
+    color: var(--dm-text) !important;
+    line-height: 36px;
+}
+
+html.dark-mode .select2-dropdown {
+    background-color: var(--dm-surface) !important;
+    border-color: var(--dm-border) !important;
+    color: var(--dm-text) !important;
+}
+
+html.dark-mode .select2-search--dropdown .select2-search__field {
+    background-color: var(--dm-surface-2) !important;
+    border-color: var(--dm-border) !important;
+    color: var(--dm-text) !important;
+}
+
+html.dark-mode .select2-results__option--highlighted[aria-selected] {
+    background-color: var(--dm-primary) !important;
+    color: #fff !important;
+}
+
+html.dark-mode .admin-empty-state,
+html.dark-mode .hareket-loading {
+    color: var(--dm-muted) !important;
+}
+
+html.dark-mode .admin-empty-state i {
+    color: var(--dm-muted) !important;
+}

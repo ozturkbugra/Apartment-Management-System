@@ -1,86 +1,192 @@
-﻿
-@{
-    ViewBag.Title = "KullaniciDuzenle";
+﻿@{
+    ViewBag.Title = "Kullanıcı Düzenle";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
+
+    var k = ViewBag.b as ApartmanAidatTakip.Models.Kullanicilar;
+    var binalar = ViewBag.Binalar as List<ApartmanAidatTakip.Models.Binalar> ?? new List<ApartmanAidatTakip.Models.Binalar>();
 }
 
-<h2>Kullanıcı Düzenle</h2>
+<div class="admin-page-header">
+    <div>
+        <h1>Kullanıcı Düzenle</h1>
+        <div class="admin-page-subtitle">@(k != null ? (k.AdSoyad + " (@" + k.KullaniciAdi + ")") : "")</div>
+    </div>
+    <div>
+        <a href="/Admin/Kullanicilar" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2 rounded-3">
+            <i class="bi bi-arrow-left"></i>
+            <span>Kullanıcılara Dön</span>
+        </a>
+    </div>
+</div>
 
-@if (TempData["Basarili"] != null)
-{
-    <div class="alert alert-success">@TempData["Basarili"]</div>
-}
-@if (TempData["Hata"] != null)
-{
-    <div class="alert alert-danger">@TempData["Hata"]</div>
-}
+<div class="row g-4">
+    <!-- Sol: Temel Bilgiler -->
+    <div class="col-lg-7">
+        <div class="admin-surface-card h-100">
+            <div class="admin-surface-header">
+                <h5 class="admin-surface-title">
+                    <i class="bi bi-person-gear text-primary"></i>
+                    <span>Kullanıcı Bilgileri</span>
+                </h5>
+            </div>
+            <div class="p-4">
+                <form action="/Admin/KullaniciDuzenle" method="post">
+                    <input type="hidden" name="KullaniciID" value="@(k != null ? k.KullaniciID : 0)" />
 
-<form action="/Admin/KullaniciDuzenle" method="post">
-    <input type="hidden" name="KullaniciID" value="@ViewBag.b.KullaniciID" />
-    <label class="mt-2">Kullanıcı Adı</label>
-    <input type="text" name="KullaniciAdi" placeholder="Kullanıcı Adı" id="KullaniciAdi" class="form-control" value="@ViewBag.b.KullaniciAdi" />
-    <label class="mt-2">Ad Soyad</label>
-    <input type="text" name="AdSoyad" placeholder="Ad Soyad" id="AdSoyad" class="form-control mt-2" value="@ViewBag.b.AdSoyad" />
-    <label class="mt-2">Telefon</label>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="KullaniciAdi" class="form-label small fw-semibold">Kullanıcı Adı</label>
+                            <input type="text" name="KullaniciAdi" placeholder="Kullanıcı Adı" id="KullaniciAdi" class="form-control rounded-3" value="@(k != null ? k.KullaniciAdi : "")" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="AdSoyad" class="form-label small fw-semibold">Ad Soyad</label>
+                            <input type="text" name="AdSoyad" placeholder="Ad Soyad" id="AdSoyad" class="form-control rounded-3" value="@(k != null ? k.AdSoyad : "")" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="Telefon" class="form-label small fw-semibold">Telefon</label>
+                            <input type="text" name="Telefon" placeholder="Telefon" id="Telefon" class="form-control rounded-3" maxlength="10" value="@(k != null ? k.Telefon : "")" />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="BinaID" class="form-label small fw-semibold">Bina Adı</label>
+                            <select name="BinaID" id="BinaID" class="form-select rounded-3">
+                                @foreach (var item in binalar)
+                                {
+                                    <option value="@item.BinaID" @(k != null && item.BinaID == k.BinaID ? "selected" : "")>@item.BinaAdi</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
 
-    <input type="text" name="Telefon" placeholder="Telefon" id="Telefon" class="form-control mt-2" maxlength="10" value="@ViewBag.b.Telefon" />
-    <label class="mt-2">Bina Adı</label>
+                    <div class="d-flex justify-content-end gap-2 mt-4">
+                        <a href="/Admin/Kullanicilar" class="btn btn-light rounded-3 px-3">Vazgeç</a>
+                        <button type="submit" class="btn btn-warning rounded-3 px-4 fw-semibold">
+                            <i class="bi bi-check2-circle me-1"></i>Güncelle
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 
-    <select name="BinaID" id="BinaID" class="form-select mt-2">
-        @foreach (var item in ViewBag.Binalar)
+    <!-- Sağ: Şifre & 2FA -->
+    <div class="col-lg-5">
+        <div class="admin-surface-card mb-4">
+            <div class="admin-surface-header">
+                <h5 class="admin-surface-title">
+                    <i class="bi bi-key text-danger"></i>
+                    <span>Şifre Yenile</span>
+                </h5>
+            </div>
+            <div class="p-4">
+                <p class="text-muted small mb-3">Kullanıcı giriş yapamıyorsa buradan yeni bir şifre atayabilirsiniz.</p>
+                <form action="/Admin/SifreSifirla" method="post" id="sifreSifirlaForm" class="row g-2">
+                    <input type="hidden" name="KullaniciID" value="@(k != null ? k.KullaniciID : 0)" />
+                    <div class="col-12">
+                        <input type="password" name="YeniParola" class="form-control rounded-3" placeholder="Yeni Şifre" required />
+                    </div>
+                    <div class="col-12">
+                        <input type="password" name="YeniParola2" class="form-control rounded-3" placeholder="Yeni Şifre (Tekrar)" required />
+                    </div>
+                    <div class="col-12 mt-3">
+                        <button type="submit" class="btn btn-danger rounded-3 w-100">
+                            <i class="bi bi-shield-exclamation me-1"></i>Şifreyi Sıfırla
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="admin-surface-card">
+            <div class="admin-surface-header">
+                <h5 class="admin-surface-title">
+                    <i class="bi bi-shield-lock text-success"></i>
+                    <span>İki Adımlı Doğrulama (2FA)</span>
+                </h5>
+            </div>
+            <div class="p-4">
+                @if (ViewBag.IkiAdimAktif == true)
+                {
+                    <p class="mb-2">
+                        Durum: <span class="days-badge badge-ok"><i class="bi bi-check-circle"></i> Aktif</span>
+                    </p>
+                    <p class="text-muted small mb-3">
+                        Kullanıcı Authenticator ve yedek kodlarına erişimini kaybettiyse 2FA'yı sıfırlayabilirsiniz.
+                    </p>
+                    <a href="/Admin/IkiAdimSifirla/@(k != null ? k.KullaniciID : 0)"
+                       class="btn btn-outline-danger rounded-3 w-100 btn-2fa-reset">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i>2FA'yı Sıfırla
+                    </a>
+                }
+                else
+                {
+                    <p class="mb-0">
+                        Durum: <span class="days-badge badge-expired">Pasif</span>
+                        <span class="text-muted small ms-2">Kullanıcı 2FA aktifleştirmemiş.</span>
+                    </p>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    $(document).ready(function () {
+        @if (TempData["Hata"] != null)
         {
-            <option value="@item.BinaID" @(item.BinaID == ViewBag.b.BinaID ? "selected" : "")>@item.BinaAdi</option>
+            <text>
+                Swal.fire({
+                    icon: 'error',
+                    title: 'HATA!',
+                    text: '@Html.Raw(HttpUtility.JavaScriptStringEncode(TempData["Hata"].ToString()))'
+                });
+            </text>
         }
 
-    </select>
+        @if (TempData["Basarili"] != null)
+        {
+            <text>
+                Swal.fire({
+                    icon: 'success',
+                    title: 'Başarılı!',
+                    text: '@Html.Raw(HttpUtility.JavaScriptStringEncode(TempData["Basarili"].ToString()))'
+                });
+            </text>
+        }
 
-    <br />
-    <button type="submit" class="btn btn-warning">Güncelle</button>
-</form>
+        $('#sifreSifirlaForm').on('submit', function (e) {
+            e.preventDefault();
+            var form = this;
+            Swal.fire({
+                title: 'Şifre Sıfırlansın mı?',
+                text: 'Bu kullanıcının şifresi değiştirilecek.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc3545',
+                cancelButtonText: 'Vazgeç',
+                confirmButtonText: 'Evet, Sıfırla'
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    form.submit();
+                }
+            });
+        });
 
-<hr class="my-4" />
-
-<h5>Şifre Yenile</h5>
-<p class="text-muted small">Kullanıcı giriş yapamıyorsa buradan yeni bir şifre atayabilirsiniz.</p>
-<form action="/Admin/SifreSifirla" method="post" class="row g-2" style="max-width:520px;">
-    <input type="hidden" name="KullaniciID" value="@ViewBag.b.KullaniciID" />
-    <div class="col-md-6">
-        <input type="password" name="YeniParola" class="form-control" placeholder="Yeni Şifre" required />
-    </div>
-    <div class="col-md-6">
-        <input type="password" name="YeniParola2" class="form-control" placeholder="Yeni Şifre (Tekrar)" required />
-    </div>
-    <div class="col-12">
-        <button type="submit" class="btn btn-danger"
-                onclick="return confirm('Bu kullanıcının şifresi değiştirilecek. Emin misiniz?');">
-            Şifreyi Sıfırla
-        </button>
-    </div>
-</form>
-
-<hr class="my-4" />
-
-<h5>İki Adımlı Doğrulama (2FA)</h5>
-@if (ViewBag.IkiAdimAktif == true)
-{
-    <p class="mb-2">
-        Durum: <span class="badge bg-success">Aktif</span>
-    </p>
-    <p class="text-muted small">
-        Kullanıcı hem Authenticator uygulamasına hem de tüm yedek kodlarına erişimini kaybettiyse,
-        aşağıdaki butonla 2FA'yı sıfırlayabilirsiniz. Kullanıcı bir sonraki girişinde tekrar kurulum yapabilir.
-    </p>
-    <a href="/Admin/IkiAdimSifirla/@ViewBag.b.KullaniciID"
-       class="btn btn-outline-danger"
-       onclick="return confirm('Bu kullanıcının iki adımlı doğrulaması sıfırlanacak. Emin misiniz?');">
-        2FA'yı Sıfırla
-    </a>
-}
-else
-{
-    <p class="mb-0">
-        Durum: <span class="badge bg-secondary">Pasif</span>
-        <span class="text-muted small ms-2">Bu kullanıcı iki adımlı doğrulamayı aktifleştirmemiş.</span>
-    </p>
-}
-
+        $('.btn-2fa-reset').on('click', function (e) {
+            e.preventDefault();
+            var url = $(this).attr('href');
+            Swal.fire({
+                title: '2FA Sıfırlansın mı?',
+                text: 'Kullanıcının iki adımlı doğrulaması kapatılacak.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc3545',
+                cancelButtonText: 'Vazgeç',
+                confirmButtonText: 'Evet, Sıfırla'
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    window.location.href = url;
+                }
+            });
+        });
+    });
+</script>

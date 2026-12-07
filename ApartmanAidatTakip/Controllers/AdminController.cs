@@ -307,20 +307,70 @@ namespace ApartmanAidatTakip.Controllers
         {
             DateTime today = DateTime.Today;
             DateTime sevenDaysFromNow = today.AddDays(7);
+            DateTime thirtyDaysFromNow = today.AddDays(30);
 
-            var Son7gun = db.Binalars.Where(e => e.SozlesmeBitisTarihi <= sevenDaysFromNow && e.SozlesmeBitisTarihi >= today && e.Durum == "A").ToList();
-            var Biten = db.Binalars.Where(e => e.SozlesmeBitisTarihi < today && e.Durum == "A").ToList();
+            var Son7gun = db.Binalars
+                .Where(e => e.SozlesmeBitisTarihi <= sevenDaysFromNow && e.SozlesmeBitisTarihi >= today && e.Durum == "A")
+                .OrderBy(e => e.SozlesmeBitisTarihi)
+                .ToList();
+            var Son30gun = db.Binalars
+                .Where(e => e.SozlesmeBitisTarihi <= thirtyDaysFromNow && e.SozlesmeBitisTarihi >= today && e.Durum == "A")
+                .OrderBy(e => e.SozlesmeBitisTarihi)
+                .ToList();
+            var Biten = db.Binalars
+                .Where(e => e.SozlesmeBitisTarihi < today && e.Durum == "A")
+                .OrderByDescending(e => e.SozlesmeBitisTarihi)
+                .ToList();
+
+            var aktifBinalar = db.Binalars.Where(e => e.Durum == "A" && e.SozlesmeBitisTarihi >= today).ToList();
 
             ViewBag.Son7gun = Son7gun;
+            ViewBag.Son30gun = Son30gun;
             ViewBag.Biten = Biten;
+            ViewBag.AktifBinaSayisi = aktifBinalar.Count;
+            ViewBag.ToplamDaireSayisi = aktifBinalar.Sum(x => x.DaireSayisi ?? 0);
             return View();
         }
 
         public ActionResult Binalar()
         {
             DateTime Tarih = DateTime.Now.Date;
-            ViewBag.Binalar = db.Binalars.Where(x=> x.Durum== "A" && x.SozlesmeBitisTarihi >= Tarih).ToList();
+            var tumAktif = db.Binalars
+                .Where(x => x.Durum == "A")
+                .ToList()
+                .OrderBy(x => (x.SozlesmeBitisTarihi ?? DateTime.MinValue) < Tarih ? 1 : 0)
+                .ThenBy(x => (x.SozlesmeBitisTarihi ?? DateTime.MinValue) >= Tarih ? (x.SozlesmeBitisTarihi ?? DateTime.MaxValue) : DateTime.MaxValue)
+                .ThenByDescending(x => x.SozlesmeBitisTarihi ?? DateTime.MinValue)
+                .ToList();
+
+            var gecerliBinalar = tumAktif.Where(x => x.SozlesmeBitisTarihi >= Tarih).ToList();
+            ViewBag.Binalar = tumAktif;
+            ViewBag.AktifSayisi = gecerliBinalar.Count;
+            ViewBag.BitenSayisi = tumAktif.Count - gecerliBinalar.Count;
+            ViewBag.ToplamDaire = gecerliBinalar.Sum(x => x.DaireSayisi ?? 0);
             return View();
+        }
+
+        [HttpPost]
+        public JsonResult BitisTarihiGuncelle(int BinaID, DateTime SozlesmeBitisTarihi)
+        {
+            if (Session["AdminID"] == null)
+                return Json(new { success = false, message = "Oturum süresi dolmuş." });
+
+            var bina = db.Binalars.FirstOrDefault(x => x.BinaID == BinaID);
+            if (bina == null)
+                return Json(new { success = false, message = "Bina bulunamadı." });
+
+            bina.SozlesmeBitisTarihi = SozlesmeBitisTarihi.Date;
+            db.SaveChanges();
+
+            return Json(new
+            {
+                success = true,
+                message = "Sözleşme bitiş tarihi güncellendi.",
+                yeniTarih = SozlesmeBitisTarihi.ToString("dd.MM.yyyy"),
+                yeniTarihIso = SozlesmeBitisTarihi.ToString("yyyy-MM-dd")
+            });
         }
 
         public ActionResult BinaEkle(Binalar binalar)
@@ -611,48 +661,88 @@ namespace ApartmanAidatTakip.Controllers
         public ActionResult Hareketler(int? BinaID, DateTime? tarih1, DateTime? tarih2)
         {
             DateTime Tarih = DateTime.Now.Date;
-            ViewBag.Binalar = db.Binalars.Where(x => x.Durum == "A" && x.SozlesmeBitisTarihi >= Tarih).OrderBy(x=> x.BinaAdi).ToList();
-            
-            if (BinaID == null && tarih1 == null && tarih2==null)
-            {
-                ViewBag.tarihdeger1 = DateTime.Now.ToString("yyyy-MM-dd");
-                ViewBag.tarihdeger2 = DateTime.Now.ToString("yyyy-MM-dd");
-                ViewBag.Hareketler = db.HareketViews.OrderByDescending(x => x.HareketID).ToList();
-            }
-            else
-            {
-                ViewBag.tarihdeger1 = tarih1.Value.ToString("yyyy-MM-dd"); 
-                ViewBag.tarihdeger2 = tarih2.Value.ToString("yyyy-MM-dd"); 
-                // tarih1'in saatini 00:00:00 olarak ayarla
-                if (tarih1.HasValue)
-                {
-                    tarih1 = tarih1.Value.Date; // Saat kısmını 00:00:00 yapar
-                }
-
-                // tarih2'nin saatini 23:59:59 olarak ayarla
-                if (tarih2.HasValue)
-                {
-                    tarih2 = tarih2.Value.Date.AddDays(1).AddTicks(-1); // Saat kısmını 23:59:59 yapar
-                }
-                if(BinaID == null)
-                {
-                    ViewBag.Hareketler = db.HareketViews
-                                        .Where(x => x.Tarih >= tarih1 && x.Tarih <= tarih2)
-                                        .OrderByDescending(x => x.HareketID)
-                                        .ToList();
-                }
-                else
-                {
-                    ViewBag.Hareketler = db.HareketViews
-                                        .Where(x => x.BinaID == BinaID && x.Tarih >= tarih1 && x.Tarih <= tarih2)
-                                        .OrderByDescending(x => x.HareketID)
-                                        .ToList();
-                    ViewBag.BinaID2 = BinaID;
-                }
-                
-                
-            }
+            ViewBag.Binalar = db.Binalars.Where(x => x.Durum == "A" && x.SozlesmeBitisTarihi >= Tarih).OrderBy(x => x.BinaAdi).ToList();
+            ViewBag.tarihdeger1 = (tarih1 ?? DateTime.Today.AddDays(-7)).ToString("yyyy-MM-dd");
+            ViewBag.tarihdeger2 = (tarih2 ?? DateTime.Today).ToString("yyyy-MM-dd");
+            ViewBag.BinaID2 = BinaID;
             return View();
+        }
+
+        [HttpGet]
+        public JsonResult HareketlerGetir(int? binaId, DateTime? tarih1, DateTime? tarih2, string tur, string arama, int sayfa = 1, int adet = 30)
+        {
+            if (Session["AdminID"] == null)
+                return Json(new { success = false, message = "Oturum süresi dolmuş." }, JsonRequestBehavior.AllowGet);
+
+            if (sayfa < 1) sayfa = 1;
+            if (adet < 1 || adet > 100) adet = 30;
+
+            var query = db.HareketViews.AsQueryable();
+
+            if (binaId.HasValue)
+            {
+                query = query.Where(x => x.BinaID == binaId.Value);
+            }
+
+            if (tarih1.HasValue)
+            {
+                DateTime bas = tarih1.Value.Date;
+                query = query.Where(x => x.Tarih >= bas);
+            }
+
+            if (tarih2.HasValue)
+            {
+                DateTime bit = tarih2.Value.Date.AddDays(1).AddTicks(-1);
+                query = query.Where(x => x.Tarih <= bit);
+            }
+
+            if (!string.IsNullOrWhiteSpace(tur))
+            {
+                string t = tur.Trim();
+                query = query.Where(x => x.Tur == t);
+            }
+
+            if (!string.IsNullOrWhiteSpace(arama))
+            {
+                string q = arama.Trim().ToLower();
+                query = query.Where(x =>
+                    (x.BinaAdi != null && x.BinaAdi.ToLower().Contains(q)) ||
+                    (x.KullaniciAdi != null && x.KullaniciAdi.ToLower().Contains(q)) ||
+                    (x.AdSoyad != null && x.AdSoyad.ToLower().Contains(q)) ||
+                    (x.OlayAciklama != null && x.OlayAciklama.ToLower().Contains(q)));
+            }
+
+            int toplamKayit = query.Count();
+            int toplamSayfa = Math.Max(1, (int)Math.Ceiling((double)toplamKayit / adet));
+            if (sayfa > toplamSayfa) sayfa = toplamSayfa;
+
+            var liste = query
+                .OrderByDescending(x => x.HareketID)
+                .Skip((sayfa - 1) * adet)
+                .Take(adet)
+                .ToList()
+                .Select(x => new
+                {
+                    x.HareketID,
+                    x.BinaID,
+                    BinaAdi = x.BinaAdi ?? "-",
+                    KullaniciAdi = x.KullaniciAdi ?? "-",
+                    AdSoyad = x.AdSoyad ?? "-",
+                    OlayAciklama = x.OlayAciklama ?? "",
+                    Tarih = x.Tarih.HasValue ? x.Tarih.Value.ToString("dd.MM.yyyy HH:mm") : "-",
+                    Tur = x.Tur ?? "-"
+                })
+                .ToList();
+
+            return Json(new
+            {
+                success = true,
+                toplamKayit,
+                toplamSayfa,
+                sayfa,
+                adet,
+                liste
+            }, JsonRequestBehavior.AllowGet);
         }
 
 

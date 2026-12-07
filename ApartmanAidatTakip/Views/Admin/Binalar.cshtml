@@ -1,94 +1,337 @@
-﻿
+﻿@using ApartmanAidatTakip.Models
 @{
     ViewBag.Title = "Binalar";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
+
+    var binalar = ViewBag.Binalar as List<Binalar> ?? new List<Binalar>();
+    DateTime today = DateTime.Today;
+    int aktifSayi = ViewBag.AktifSayisi ?? binalar.Count(x => x.SozlesmeBitisTarihi.HasValue && x.SozlesmeBitisTarihi.Value.Date >= today);
+    int bitenSayi = ViewBag.BitenSayisi ?? binalar.Count(x => !x.SozlesmeBitisTarihi.HasValue || x.SozlesmeBitisTarihi.Value.Date < today);
+    int kritikSayi = binalar.Count(x => x.SozlesmeBitisTarihi.HasValue && x.SozlesmeBitisTarihi.Value.Date >= today && (x.SozlesmeBitisTarihi.Value.Date - today).Days <= 7);
+    int yaklasanSayi = binalar.Count(x => x.SozlesmeBitisTarihi.HasValue && x.SozlesmeBitisTarihi.Value.Date >= today && (x.SozlesmeBitisTarihi.Value.Date - today).Days <= 30);
 }
 
-<div class="pagetitle">
-    <h1>Binalar</h1>
-</div><!-- End Page Title -->
+<div class="admin-page-header">
+    <div>
+        <h1>Binalar</h1>
+        <div class="admin-page-subtitle">
+            <strong>@aktifSayi</strong> aktif bina · <strong>@(ViewBag.ToplamDaire ?? 0)</strong> toplam daire
+            @if (bitenSayi > 0)
+            {
+                <span class="ms-1 text-danger">· <strong>@bitenSayi</strong> süresi dolmuş</span>
+            }
+        </div>
+    </div>
+    <div>
+        <button type="button" class="btn btn-success d-inline-flex align-items-center gap-2 rounded-3 px-3" data-bs-toggle="modal" data-bs-target="#binaEkleModal">
+            <i class="bi bi-plus-circle"></i>
+            <span>Yeni Bina Ekle</span>
+        </button>
+    </div>
+</div>
 
-<button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#verticalycentered">
-    Bina Ekle
-</button>
+<!-- Arama, Filtre & Görünüm Araç Çubuğu -->
+<div class="admin-toolbar">
+    <div class="admin-search-wrap">
+        <i class="bi bi-search"></i>
+        <input type="text" id="binaSearchInput" class="form-control" placeholder="Bina adı, adres, vergi no ara...">
+    </div>
 
-<div class="modal fade" id="verticalycentered" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Bina Ekle</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
+    <div class="admin-filter-group" id="binaFilterGroup">
+        <button type="button" class="admin-filter-pill active" data-filter="active">
+            Aktif <span class="badge bg-light text-dark rounded-pill">@aktifSayi</span>
+        </button>
+        <button type="button" class="admin-filter-pill" data-filter="all">
+            Tümü <span class="badge bg-light text-dark rounded-pill">@binalar.Count</span>
+        </button>
+        <button type="button" class="admin-filter-pill" data-filter="urgent">
+            Kritik ≤7g <span class="badge bg-warning text-dark rounded-pill">@kritikSayi</span>
+        </button>
+        <button type="button" class="admin-filter-pill" data-filter="soon">
+            Yaklaşan ≤30g <span class="badge bg-info text-dark rounded-pill">@yaklasanSayi</span>
+        </button>
+        <button type="button" class="admin-filter-pill" data-filter="expired">
+            Süresi Dolanlar <span class="badge bg-danger text-white rounded-pill">@bitenSayi</span>
+        </button>
+    </div>
 
-            <form action="/Admin/BinaEkle" method="post">
+    <div class="btn-group admin-view-toggle" role="group" aria-label="Görünüm">
+        <button type="button" class="btn btn-outline-primary active" id="btnViewCards" title="Kart Görünümü">
+            <i class="bi bi-grid-3x3-gap"></i>
+        </button>
+        <button type="button" class="btn btn-outline-primary" id="btnViewTable" title="Tablo Görünümü">
+            <i class="bi bi-list-ul"></i>
+        </button>
+    </div>
+</div>
 
-                <div class="modal-body">
-                    <input type="text" name="BinaAdi" placeholder="Bina Adı" id="BinaAdi" class="form-control" />
+@if (binalar.Count == 0)
+{
+    <div class="admin-surface-card">
+        <div class="admin-empty-state">
+            <i class="bi bi-houses"></i>
+            <div class="fw-semibold">Henüz aktif bina kaydı bulunmuyor.</div>
+        </div>
+    </div>
+}
+else
+{
+    <!-- Kart Görünümü -->
+    <div class="row g-3" id="binalarCardView">
+        @foreach (var item in binalar)
+        {
+            var bitis = item.SozlesmeBitisTarihi ?? today;
+            var baslama = item.SozlesmeBaslamaTarihi ?? today;
+            int kalanGun = (bitis.Date - today).Days;
+            int toplamGun = Math.Max(1, (bitis.Date - baslama.Date).Days);
+            int yuzde = kalanGun < 0 ? 0 : Math.Max(4, Math.Min(100, (int)Math.Round((double)kalanGun / toplamGun * 100)));
 
-                    <input type="text" name="BinaKullaniciAdi" placeholder="Bina Kullanıcı Adı (Örnek Uzay 2 Apartmanı Yenimahalle / Ankara)" id="BinaKullaniciAdi" class="form-control mt-2" />
+            string statusKey = kalanGun < 0 ? "expired" : (kalanGun <= 7 ? "urgent" : (kalanGun <= 30 ? "soon" : "ok"));
+            string accentClass = kalanGun < 0 ? "status-expired" : (kalanGun <= 7 ? "status-urgent" : (kalanGun <= 30 ? "status-soon" : "status-ok"));
+            string badgeClass = kalanGun < 0 ? "badge-expired" : (kalanGun == 0 ? "badge-today" : (kalanGun <= 7 ? "badge-urgent" : (kalanGun <= 30 ? "badge-soon" : "badge-ok")));
+            string progressColor = kalanGun < 0 ? "bg-danger" : (kalanGun <= 7 ? "bg-warning" : (kalanGun <= 30 ? "bg-info" : "bg-success"));
+            string kalanText = kalanGun < 0 ? (Math.Abs(kalanGun) + " gün geçti") : (kalanGun == 0 ? "Bugün Bitiyor!" : (kalanGun + " gün kaldı"));
+            string searchBlob = ((item.BinaAdi ?? "") + " " + (item.BinaKullaniciAdi ?? "") + " " + (item.Adres ?? "") + " " + (item.VergiNo ?? "")).ToLower();
 
-                    <input type="text" name="Adres" placeholder="Adres" id="Adres" class="form-control mt-2" />
+            <div class="col-xl-4 col-md-6 bina-item" data-status="@statusKey" data-search="@searchBlob">
+                <div class="bina-card">
+                    <div class="bina-card-accent @accentClass"></div>
+                    <div class="bina-card-body">
+                        <div class="bina-card-top">
+                            <div class="bina-card-title-wrap">
+                                <div class="bina-avatar">
+                                    <i class="bi bi-building"></i>
+                                </div>
+                                <div style="min-width: 0;">
+                                    <h6 class="bina-card-name" title="@item.BinaAdi">@item.BinaAdi</h6>
+                                    <div class="bina-card-username" title="@item.BinaKullaniciAdi">@item.BinaKullaniciAdi</div>
+                                </div>
+                            </div>
+                            <span class="days-badge @badgeClass">@kalanText</span>
+                        </div>
 
-                    <input type="text" name="VergiNo" placeholder="Vergi No" id="VergiNo" class="form-control mt-2" maxlength="10" />
+                        <div class="bina-meta-grid">
+                            <div class="bina-meta-item">
+                                <div class="bina-meta-label">Daire Sayısı</div>
+                                <div class="bina-meta-val">@(item.DaireSayisi ?? 0) Daire</div>
+                            </div>
+                            <div class="bina-meta-item">
+                                <div class="bina-meta-label">Vergi No</div>
+                                <div class="bina-meta-val">@(string.IsNullOrWhiteSpace(item.VergiNo) ? "-" : item.VergiNo)</div>
+                            </div>
+                            <div class="bina-meta-item">
+                                <div class="bina-meta-label">Başlangıç</div>
+                                <div class="bina-meta-val">@baslama.ToString("dd.MM.yyyy")</div>
+                            </div>
+                            <div class="bina-meta-item">
+                                <div class="bina-meta-label">Bitiş Tarihi</div>
+                                <div class="bina-meta-val text-primary">@bitis.ToString("dd.MM.yyyy")</div>
+                            </div>
+                        </div>
 
-                    <input type="number" name="DaireSayisi" placeholder="Daire Sayısı" id="DaireSayisi" class="form-control mt-2" />
+                        @if (!string.IsNullOrWhiteSpace(item.Adres))
+                        {
+                            <div class="bina-address" title="@item.Adres">
+                                <i class="bi bi-geo-alt"></i>
+                                <span>@item.Adres</span>
+                            </div>
+                        }
 
-                    <label class="mt-2">Sözleşme Bitiş Tarihi</label>
-                    <input type="date" name="SozlesmeBitisTarihi" id="SozlesmeBitisTarihi" class="form-control mt-2" value="@DateTime.Now.ToString("yyyy-MM-dd")" />
+                        <div class="bina-progress-wrap">
+                            <div class="bina-progress">
+                                <div class="progress-bar @progressColor" style="width: @(yuzde)%; height: 100%;"></div>
+                            </div>
+                        </div>
+                    </div>
 
+                    <div class="bina-card-footer">
+                        <button type="button"
+                                class="btn btn-admin-extend btn-quick-date"
+                                data-id="@item.BinaID"
+                                data-name="@item.BinaAdi"
+                                data-date="@bitis.ToString("yyyy-MM-dd")">
+                            <i class="bi bi-calendar-plus me-1"></i>Bitiş Tarihi Güncelle
+                        </button>
+                        <div class="d-flex gap-1">
+                            <a href="/Admin/BinaDuzenle/@item.BinaID" class="btn btn-outline-warning btn-admin-icon" title="Düzenle">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            <a href="/Admin/BinaSil/@item.BinaID" class="btn btn-outline-danger btn-admin-icon btn-bina-sil" data-name="@item.BinaAdi" title="Sil">
+                                <i class="bi bi-trash"></i>
+                            </a>
+                        </div>
+                    </div>
                 </div>
-                <div class="modal-footer">
+            </div>
+        }
+    </div>
 
-                    <button type="submit" class="btn btn-success">Kaydet</button>
+    <!-- Tablo Görünümü -->
+    <div class="admin-surface-card d-none" id="binalarTableView">
+        <div class="table-responsive">
+            <table class="table admin-table">
+                <thead>
+                    <tr>
+                        <th>Bina</th>
+                        <th>Adres</th>
+                        <th>Vergi No</th>
+                        <th>Daire</th>
+                        <th>Başlangıç</th>
+                        <th>Bitiş Tarihi</th>
+                        <th>Kalan Süre</th>
+                        <th class="text-end">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in binalar)
+                    {
+                        var bitis = item.SozlesmeBitisTarihi ?? today;
+                        var baslama = item.SozlesmeBaslamaTarihi ?? today;
+                        int kalanGun = (bitis.Date - today).Days;
+                        string statusKey = kalanGun < 0 ? "expired" : (kalanGun <= 7 ? "urgent" : (kalanGun <= 30 ? "soon" : "ok"));
+                        string badgeClass = kalanGun < 0 ? "badge-expired" : (kalanGun == 0 ? "badge-today" : (kalanGun <= 7 ? "badge-urgent" : (kalanGun <= 30 ? "badge-soon" : "badge-ok")));
+                        string kalanText = kalanGun < 0 ? (Math.Abs(kalanGun) + " gün geçti") : (kalanGun == 0 ? "Bugün Bitiyor!" : (kalanGun + " gün kaldı"));
+                        string searchBlob = ((item.BinaAdi ?? "") + " " + (item.BinaKullaniciAdi ?? "") + " " + (item.Adres ?? "") + " " + (item.VergiNo ?? "")).ToLower();
+
+                        <tr class="bina-item" data-status="@statusKey" data-search="@searchBlob">
+                            <td>
+                                <div class="fw-semibold">@item.BinaAdi</div>
+                                <div class="text-muted small">@item.BinaKullaniciAdi</div>
+                            </td>
+                            <td class="text-muted small" style="max-width: 220px;">@item.Adres</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.VergiNo) ? "-" : item.VergiNo)</td>
+                            <td><span class="badge bg-light text-dark border">@(item.DaireSayisi ?? 0)</span></td>
+                            <td class="text-muted">@baslama.ToString("dd.MM.yyyy")</td>
+                            <td class="fw-semibold">@bitis.ToString("dd.MM.yyyy")</td>
+                            <td><span class="days-badge @badgeClass">@kalanText</span></td>
+                            <td class="text-end">
+                                <div class="d-inline-flex align-items-center gap-1">
+                                    <button type="button"
+                                            class="btn btn-admin-extend btn-quick-date"
+                                            data-id="@item.BinaID"
+                                            data-name="@item.BinaAdi"
+                                            data-date="@bitis.ToString("yyyy-MM-dd")">
+                                        <i class="bi bi-calendar-plus me-1"></i>Süre Uzat
+                                    </button>
+                                    <a href="/Admin/BinaDuzenle/@item.BinaID" class="btn btn-outline-warning btn-admin-icon" title="Düzenle">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <a href="/Admin/BinaSil/@item.BinaID" class="btn btn-outline-danger btn-admin-icon btn-bina-sil" data-name="@item.BinaAdi" title="Sil">
+                                        <i class="bi bi-trash"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="binaNoResult" class="admin-surface-card d-none">
+        <div class="admin-empty-state">
+            <i class="bi bi-search"></i>
+            <div class="fw-semibold">Arama veya filtre kriterlerine uygun bina bulunamadı.</div>
+        </div>
+    </div>
+}
+
+<!-- Yeni Bina Ekle Modalı -->
+<div class="modal fade" id="binaEkleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold">Yeni Bina Ekle</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <form action="/Admin/BinaEkle" method="post">
+                <div class="modal-body pt-3">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Bina Adı</label>
+                        <input type="text" name="BinaAdi" placeholder="Örn: Uzay 2 Apartmanı" id="BinaAdi" class="form-control rounded-3" required />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Bina Kullanıcı Adı</label>
+                        <input type="text" name="BinaKullaniciAdi" placeholder="Örn: Uzay 2 Apartmanı Yenimahalle / Ankara" id="BinaKullaniciAdi" class="form-control rounded-3" required />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Adres</label>
+                        <input type="text" name="Adres" placeholder="Açık adres" id="Adres" class="form-control rounded-3" />
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Vergi No</label>
+                            <input type="text" name="VergiNo" placeholder="10 haneli" id="VergiNo" class="form-control rounded-3" maxlength="10" />
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small fw-semibold">Daire Sayısı</label>
+                            <input type="number" name="DaireSayisi" placeholder="Örn: 24" id="DaireSayisi" class="form-control rounded-3" min="1" />
+                        </div>
+                    </div>
+                    <div class="mb-1">
+                        <label class="form-label small fw-semibold">Sözleşme Bitiş Tarihi</label>
+                        <input type="date" name="SozlesmeBitisTarihi" id="SozlesmeBitisTarihi" class="form-control rounded-3" value="@DateTime.Now.AddYears(1).ToString("yyyy-MM-dd")" required />
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="submit" class="btn btn-success rounded-3 px-4">Kaydet</button>
                 </div>
             </form>
         </div>
     </div>
-</div><!-- End Vertically centered Modal-->
-<br />
-<div class="card-body">
-    <h5 class="card-title">Bina Listesi</h5>
-    <div class="table-responsive">
-        <table class="table table-borderless datatable">
-            <thead>
-                <tr>
+</div>
 
-                    <th scope="col">Bina Adı</th>
-                    <th scope="col">Bina Kullanıcı Adı</th>
-                    <th scope="col">Adres</th>
-                    <th scope="col">Vergi No</th>
-                    <th scope="col">Daire Sayısı</th>
-                    <th scope="col">Sözleşme Başlangıç Tarihi</th>
-                    <th scope="col">Sözleşme Bitiş Tarihi</th>
-                    <th scope="col"></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var item in ViewBag.Binalar)
-                {
+<!-- Hızlı Bitiş Tarihi Güncelleme Modalı -->
+<div class="modal fade" id="quickDateModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header border-bottom-0 pb-0">
+                <div>
+                    <h5 class="modal-title fw-bold">Sözleşme Bitiş Tarihini Güncelle</h5>
+                    <div class="text-muted small" id="qdBinaAdi"></div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <div class="modal-body pt-3">
+                <input type="hidden" id="qdBinaId" />
+                <input type="hidden" id="qdCurrentDate" />
 
-                    <tr>
+                <div class="mb-3">
+                    <label class="form-label small fw-semibold text-muted">Hızlı Süre Ekle</label>
+                    <div class="date-preset-grid">
+                        <button type="button" class="date-preset-btn" data-months="1">+1 Ay</button>
+                        <button type="button" class="date-preset-btn" data-months="3">+3 Ay</button>
+                        <button type="button" class="date-preset-btn" data-months="6">+6 Ay</button>
+                        <button type="button" class="date-preset-btn" data-months="12">+1 Yıl</button>
+                    </div>
+                </div>
 
-                        <td>@item.BinaAdi</td>
-                        <td>@item.BinaKullaniciAdi</td>
-                        <td>@item.Adres</td>
-                        <td>@item.VergiNo</td>
-                        <td>@item.DaireSayisi</td>
-                        <td>@item.SozlesmeBaslamaTarihi.ToString("dd/MM/yyyy")</td>
-                        <td>@item.SozlesmeBitisTarihi.ToString("dd/MM/yyyy")</td>
-                        <td><a href="/Admin/BinaDuzenle/@item.BinaID" class="badge bg-warning">Düzenle</a> | <a href="/Admin/BinaSil/@item.BinaID" class="badge bg-danger">Sil</a> </td>
-                    </tr>
+                <div class="mb-3">
+                    <label for="qdNewDate" class="form-label small fw-semibold text-muted">Veya Özel Tarih Seçin</label>
+                    <input type="date" id="qdNewDate" class="form-control form-control-lg rounded-3" />
+                </div>
 
-                }
-
-            </tbody>
-        </table>
+                <div class="date-preview-box">
+                    <div>
+                        <div class="small text-muted">Yeni Bitiş Tarihi</div>
+                        <div class="fw-bold fs-6" id="qdPreviewDate">-</div>
+                    </div>
+                    <span class="days-badge badge-ok" id="qdPreviewDays">-</span>
+                </div>
+            </div>
+            <div class="modal-footer border-top-0 pt-0">
+                <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Vazgeç</button>
+                <button type="button" class="btn btn-primary rounded-3 px-4" id="qdSaveBtn">
+                    <i class="bi bi-check2-circle me-1"></i>Kaydet
+                </button>
+            </div>
         </div>
     </div>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</div>
 
-    <script>
-    $(document).ready(function() {
+<script>
+    $(document).ready(function () {
         @if (TempData["Hata"] != null)
         {
             <text>
@@ -110,7 +353,192 @@
                 });
             </text>
         }
+
+        // Arama ve Durum Filtresi
+        var activeFilter = 'active';
+
+        function applyFilters() {
+            var q = ($('#binaSearchInput').val() || '').toLowerCase().trim();
+            var isTable = !$('#binalarTableView').hasClass('d-none');
+            var $container = isTable ? $('#binalarTableView') : $('#binalarCardView');
+            var visibleCount = 0;
+
+            $container.find('.bina-item').each(function () {
+                var status = $(this).data('status');
+                var search = ($(this).data('search') || '').toString();
+                var matchesFilter = (activeFilter === 'all') ||
+                    (activeFilter === 'active' && status !== 'expired') ||
+                    (activeFilter === 'urgent' && status === 'urgent') ||
+                    (activeFilter === 'soon' && (status === 'urgent' || status === 'soon')) ||
+                    (activeFilter === 'expired' && status === 'expired');
+                var matchesSearch = !q || search.indexOf(q) !== -1;
+
+                var show = matchesFilter && matchesSearch;
+                $(this).toggle(show);
+                if (show) visibleCount++;
+            });
+
+            if ($container.find('.bina-item').length > 0) {
+                $('#binaNoResult').toggleClass('d-none', visibleCount > 0);
+            }
+        }
+
+        // Görünüm geçişi (Kart / Tablo)
+        function setViewMode(mode) {
+            if (mode === 'table') {
+                $('#binalarCardView').addClass('d-none');
+                $('#binalarTableView').removeClass('d-none');
+                $('#btnViewTable').addClass('active');
+                $('#btnViewCards').removeClass('active');
+            } else {
+                $('#binalarTableView').addClass('d-none');
+                $('#binalarCardView').removeClass('d-none');
+                $('#btnViewCards').addClass('active');
+                $('#btnViewTable').removeClass('active');
+            }
+            localStorage.setItem('admin_binalar_view', mode);
+            applyFilters();
+        }
+
+        var savedMode = localStorage.getItem('admin_binalar_view') || 'cards';
+        setViewMode(savedMode);
+
+        $('#btnViewCards').on('click', function () { setViewMode('cards'); });
+        $('#btnViewTable').on('click', function () { setViewMode('table'); });
+
+        $('#binaFilterGroup .admin-filter-pill').on('click', function () {
+            $('#binaFilterGroup .admin-filter-pill').removeClass('active');
+            $(this).addClass('active');
+            activeFilter = $(this).data('filter');
+            applyFilters();
+        });
+
+        $('#binaSearchInput').on('input', applyFilters);
+
+        // Silme onayı
+        $(document).on('click', '.btn-bina-sil', function (e) {
+            e.preventDefault();
+            var url = $(this).attr('href');
+            var name = $(this).data('name') || 'bu binayı';
+            Swal.fire({
+                title: 'Emin misiniz?',
+                text: name + ' silinmiş binalara taşınacak.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc3545',
+                cancelButtonText: 'Vazgeç',
+                confirmButtonText: 'Evet, Sil'
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    window.location.href = url;
+                }
+            });
+        });
+
+        // Hızlı Bitiş Tarihi Modalı
+        var qdModal = new bootstrap.Modal(document.getElementById('quickDateModal'));
+
+        function formatTrDate(isoStr) {
+            if (!isoStr) return '-';
+            var p = isoStr.split('-');
+            return p.length === 3 ? (p[2] + '.' + p[1] + '.' + p[0]) : isoStr;
+        }
+
+        function updatePreview() {
+            var val = $('#qdNewDate').val();
+            $('#qdPreviewDate').text(formatTrDate(val));
+            if (!val) {
+                $('#qdPreviewDays').text('-');
+                return;
+            }
+            var today = new Date();
+            today.setHours(0, 0, 0, 0);
+            var target = new Date(val + 'T00:00:00');
+            var diff = Math.round((target - today) / (1000 * 60 * 60 * 24));
+            var $badge = $('#qdPreviewDays');
+            $badge.removeClass('badge-ok badge-soon badge-urgent badge-expired');
+            if (diff < 0) {
+                $badge.addClass('badge-expired').text(Math.abs(diff) + ' gün geçmiş');
+            } else if (diff === 0) {
+                $badge.addClass('badge-urgent').text('Bugün');
+            } else if (diff <= 7) {
+                $badge.addClass('badge-urgent').text(diff + ' gün kaldı');
+            } else if (diff <= 30) {
+                $badge.addClass('badge-soon').text(diff + ' gün kaldı');
+            } else {
+                $badge.addClass('badge-ok').text(diff + ' gün kaldı');
+            }
+        }
+
+        $(document).on('click', '.btn-quick-date', function () {
+            var id = $(this).data('id');
+            var name = $(this).data('name');
+            var currentIso = $(this).data('date');
+
+            $('#qdBinaId').val(id);
+            $('#qdBinaAdi').text(name);
+            $('#qdCurrentDate').val(currentIso);
+            $('#qdNewDate').val(currentIso);
+            $('.date-preset-btn').removeClass('active');
+            updatePreview();
+            qdModal.show();
+        });
+
+        $('.date-preset-btn').on('click', function () {
+            $('.date-preset-btn').removeClass('active');
+            $(this).addClass('active');
+
+            var months = parseInt($(this).data('months'), 10);
+            var currentIso = $('#qdCurrentDate').val();
+            var today = new Date();
+            today.setHours(0, 0, 0, 0);
+            var base = currentIso ? new Date(currentIso + 'T00:00:00') : new Date(today);
+            if (base < today) base = new Date(today);
+
+            base.setMonth(base.getMonth() + months);
+            var yyyy = base.getFullYear();
+            var mm = String(base.getMonth() + 1).padStart(2, '0');
+            var dd = String(base.getDate()).padStart(2, '0');
+            $('#qdNewDate').val(yyyy + '-' + mm + '-' + dd);
+            updatePreview();
+        });
+
+        $('#qdNewDate').on('input change', function () {
+            $('.date-preset-btn').removeClass('active');
+            updatePreview();
+        });
+
+        $('#qdSaveBtn').on('click', function () {
+            var binaId = $('#qdBinaId').val();
+            var newDate = $('#qdNewDate').val();
+            if (!newDate) {
+                Swal.fire({ icon: 'warning', title: 'Uyarı', text: 'Lütfen geçerli bir tarih seçin.' });
+                return;
+            }
+            var $btn = $(this).prop('disabled', true);
+            $.post('/Admin/BitisTarihiGuncelle', {
+                BinaID: binaId,
+                SozlesmeBitisTarihi: newDate
+            }).done(function (res) {
+                if (res && res.success) {
+                    qdModal.hide();
+                    Swal.fire({
+                        icon: 'success',
+                        title: 'Güncellendi!',
+                        text: 'Yeni bitiş tarihi: ' + res.yeniTarih,
+                        timer: 1400,
+                        showConfirmButton: false
+                    }).then(function () {
+                        location.reload();
+                    });
+                } else {
+                    Swal.fire({ icon: 'error', title: 'Hata', text: (res && res.message) || 'Güncelleme başarısız.' });
+                }
+            }).fail(function () {
+                Swal.fire({ icon: 'error', title: 'Hata', text: 'Sunucu ile iletişim kurulamadı.' });
+            }).always(function () {
+                $btn.prop('disabled', false);
+            });
+        });
     });
-
-
-    </script>
+</script>

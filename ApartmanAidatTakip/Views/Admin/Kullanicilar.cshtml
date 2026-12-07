@@ -1,106 +1,231 @@
-﻿
+﻿@using ApartmanAidatTakip.Models
 @{
-    ViewBag.Title = "Kullanicilar";
+    ViewBag.Title = "Kullanıcılar";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
+
+    var kullanicilar = ViewBag.Kullanicilar as List<KullanicilarView> ?? new List<KullanicilarView>();
+    var binalar = ViewBag.Binalar as List<Binalar> ?? new List<Binalar>();
 }
 
-<div class="pagetitle">
-    <h1>Kullanıcılar</h1>
-</div><!-- End Page Title -->
-<br />
-<select class="form-select" name="BinaID" id="BinaID" onchange="filterUsersByFacility()">
-    <option value="">Tüm Binalar</option>
-    @foreach (var item in ViewBag.Binalar)
-    {
-        <option value="@item.BinaID">@item.BinaKullaniciAdi</option>
-    }
-</select>
-<br />
-<button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#verticalycentered">
-    Kullanıcı Ekle
-</button>
+<div class="admin-page-header">
+    <div>
+        <h1>Kullanıcılar</h1>
+        <div class="admin-page-subtitle">
+            <strong>@kullanicilar.Count</strong> aktif kullanıcı listeleniyor.
+        </div>
+    </div>
+    <div>
+        <button type="button" class="btn btn-success d-inline-flex align-items-center gap-2 rounded-3 px-3" data-bs-toggle="modal" data-bs-target="#kullaniciEkleModal">
+            <i class="bi bi-person-plus"></i>
+            <span>Yeni Kullanıcı Ekle</span>
+        </button>
+    </div>
+</div>
 
+<!-- Arama, Bina Filtresi & Görünüm Araç Çubuğu -->
+<div class="admin-toolbar">
+    <div class="admin-search-wrap">
+        <i class="bi bi-search"></i>
+        <input type="text" id="userSearchInput" class="form-control" placeholder="Ad soyad, kullanıcı adı, telefon, bina ara...">
+    </div>
 
+    <div style="min-width: 240px; flex: 0 1 320px;">
+        <select class="form-select filter" name="BinaID" id="BinaID">
+            <option value="">Tüm Binalar</option>
+            @foreach (var item in binalar)
+            {
+                <option value="@item.BinaID">@item.BinaKullaniciAdi</option>
+            }
+        </select>
+    </div>
 
-<div class="modal fade" id="verticalycentered" tabindex="-1">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">Kullanıcı Ekle</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
+    <div class="btn-group admin-view-toggle" role="group" aria-label="Görünüm">
+        <button type="button" class="btn btn-outline-primary active" id="btnUserCards" title="Kart Görünümü">
+            <i class="bi bi-grid-3x3-gap"></i>
+        </button>
+        <button type="button" class="btn btn-outline-primary" id="btnUserTable" title="Tablo Görünümü">
+            <i class="bi bi-list-ul"></i>
+        </button>
+    </div>
+</div>
 
-            <form action="/Admin/KullaniciEkle" method="post">
+@if (kullanicilar.Count == 0)
+{
+    <div class="admin-surface-card">
+        <div class="admin-empty-state">
+            <i class="bi bi-people"></i>
+            <div class="fw-semibold">Bu kritere uygun aktif kullanıcı bulunmuyor.</div>
+        </div>
+    </div>
+}
+else
+{
+    <!-- Kart Görünümü -->
+    <div class="row g-3" id="usersCardView">
+        @foreach (var item in kullanicilar)
+        {
+            string ad = string.IsNullOrWhiteSpace(item.AdSoyad) ? item.KullaniciAdi : item.AdSoyad;
+            string initials = "?";
+            if (!string.IsNullOrWhiteSpace(ad))
+            {
+                var parts = ad.Trim().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                initials = parts.Length >= 2
+                    ? (parts[0].Substring(0, 1) + parts[parts.Length - 1].Substring(0, 1))
+                    : parts[0].Substring(0, Math.Min(2, parts[0].Length));
+            }
+            bool isAdmin = item.Yetki == "1";
+            string searchBlob = ((item.AdSoyad ?? "") + " " + (item.KullaniciAdi ?? "") + " " + (item.BinaAdi ?? "") + " " + (item.Telefon ?? "")).ToLower();
 
-                <div class="modal-body">
-                    <input type="text" name="KullaniciAdi" placeholder="Kullanıcı Adı" id="KullaniciAdi" class="form-control" />
+            <div class="col-xl-4 col-md-6 user-item" data-search="@searchBlob">
+                <div class="bina-card">
+                    <div class="bina-card-accent @(isAdmin ? "status-soon" : "status-ok")"></div>
+                    <div class="bina-card-body">
+                        <div class="bina-card-top">
+                            <div class="bina-card-title-wrap">
+                                <div class="user-avatar-circle">@initials</div>
+                                <div style="min-width: 0;">
+                                    <h6 class="bina-card-name" title="@item.AdSoyad">@(string.IsNullOrWhiteSpace(item.AdSoyad) ? item.KullaniciAdi : item.AdSoyad)</h6>
+                                    <div class="bina-card-username">@@@item.KullaniciAdi</div>
+                                </div>
+                            </div>
+                            <span class="role-badge @(isAdmin ? "role-admin" : "role-user")">
+                                <i class="bi @(isAdmin ? "bi-shield-check" : "bi-person")"></i>
+                                @(isAdmin ? "Admin" : "Kullanıcı")
+                            </span>
+                        </div>
 
-                    <input type="text" name="AdSoyad" placeholder="Ad Soyad" id="AdSoyad" class="form-control mt-2" />
+                        <div class="bina-meta-grid">
+                            <div class="bina-meta-item">
+                                <div class="bina-meta-label">Bina</div>
+                                <div class="bina-meta-val" title="@item.BinaAdi">@(string.IsNullOrWhiteSpace(item.BinaAdi) ? "-" : item.BinaAdi)</div>
+                            </div>
+                            <div class="bina-meta-item">
+                                <div class="bina-meta-label">Telefon</div>
+                                <div class="bina-meta-val">@(string.IsNullOrWhiteSpace(item.Telefon) ? "-" : item.Telefon)</div>
+                            </div>
+                        </div>
+                    </div>
 
-                    <input type="text" name="Telefon" placeholder="Telefon" id="Telefon" class="form-control mt-2" maxlength="10" />
-                    <label class="mt-2"> Bina Seçiniz</label>
-                    <select class="form-select mt-2" name="BinaID">
-                        @foreach (var item in ViewBag.Binalar)
-                        {
-                            <option value="@item.BinaID">@item.BinaKullaniciAdi</option>
-                        }
-                    </select>
-
-                    <select class="form-select mt-2" name="Yetki">
-                        <option value="0">Kullanıcı</option>
-                        <option value="1">Admin</option>
-                    </select>
-
-                 
+                    <div class="bina-card-footer">
+                        <a href="/Admin/KullaniciDuzenle/@item.KullaniciID" class="btn btn-admin-extend">
+                            <i class="bi bi-pencil-square me-1"></i>Düzenle & Şifre
+                        </a>
+                        <a href="/Admin/KullaniciSil/@item.KullaniciID" class="btn btn-outline-danger btn-admin-icon btn-user-sil" data-name="@item.AdSoyad" title="Sil">
+                            <i class="bi bi-trash"></i>
+                        </a>
+                    </div>
                 </div>
-                <div class="modal-footer">
+            </div>
+        }
+    </div>
 
-                    <button type="submit" class="btn btn-success">Kaydet</button>
+    <!-- Tablo Görünümü -->
+    <div class="admin-surface-card d-none" id="usersTableView">
+        <div class="table-responsive">
+            <table class="table admin-table">
+                <thead>
+                    <tr>
+                        <th>Kullanıcı</th>
+                        <th>Kullanıcı Adı</th>
+                        <th>Bina Adı</th>
+                        <th>Telefon</th>
+                        <th>Yetki</th>
+                        <th class="text-end">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in kullanicilar)
+                    {
+                        bool isAdmin = item.Yetki == "1";
+                        string searchBlob = ((item.AdSoyad ?? "") + " " + (item.KullaniciAdi ?? "") + " " + (item.BinaAdi ?? "") + " " + (item.Telefon ?? "")).ToLower();
+                        <tr class="user-item" data-search="@searchBlob">
+                            <td class="fw-semibold">@(string.IsNullOrWhiteSpace(item.AdSoyad) ? "-" : item.AdSoyad)</td>
+                            <td class="text-muted">@@@item.KullaniciAdi</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.BinaAdi) ? "-" : item.BinaAdi)</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.Telefon) ? "-" : item.Telefon)</td>
+                            <td>
+                                <span class="role-badge @(isAdmin ? "role-admin" : "role-user")">
+                                    @(isAdmin ? "Admin" : "Kullanıcı")
+                                </span>
+                            </td>
+                            <td class="text-end">
+                                <div class="d-inline-flex align-items-center gap-1">
+                                    <a href="/Admin/KullaniciDuzenle/@item.KullaniciID" class="btn btn-outline-warning btn-admin-icon" title="Düzenle">
+                                        <i class="bi bi-pencil"></i>
+                                    </a>
+                                    <a href="/Admin/KullaniciSil/@item.KullaniciID" class="btn btn-outline-danger btn-admin-icon btn-user-sil" data-name="@item.AdSoyad" title="Sil">
+                                        <i class="bi bi-trash"></i>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="userNoResult" class="admin-surface-card d-none">
+        <div class="admin-empty-state">
+            <i class="bi bi-search"></i>
+            <div class="fw-semibold">Aramanıza uygun kullanıcı bulunamadı.</div>
+        </div>
+    </div>
+}
+
+<!-- Yeni Kullanıcı Ekle Modalı -->
+<div class="modal fade" id="kullaniciEkleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg rounded-4">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold">Yeni Kullanıcı Ekle</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <form action="/Admin/KullaniciEkle" method="post">
+                <div class="modal-body pt-3">
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Kullanıcı Adı</label>
+                        <input type="text" name="KullaniciAdi" placeholder="Kullanıcı Adı" id="KullaniciAdi" class="form-control rounded-3" required />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Ad Soyad</label>
+                        <input type="text" name="AdSoyad" placeholder="Ad Soyad" id="AdSoyad" class="form-control rounded-3" required />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Telefon</label>
+                        <input type="text" name="Telefon" placeholder="5XX XXX XX XX" id="Telefon" class="form-control rounded-3" maxlength="10" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small fw-semibold">Bina Seçiniz</label>
+                        <select class="form-select rounded-3" name="BinaID">
+                            @foreach (var item in binalar)
+                            {
+                                <option value="@item.BinaID">@item.BinaKullaniciAdi</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-1">
+                        <label class="form-label small fw-semibold">Yetki</label>
+                        <select class="form-select rounded-3" name="Yetki">
+                            <option value="0">Kullanıcı</option>
+                            <option value="1">Admin</option>
+                        </select>
+                    </div>
+                    <div class="text-muted small mt-2">
+                        <i class="bi bi-info-circle me-1"></i>Varsayılan şifre <strong>123456</strong> olarak atanır.
+                    </div>
+                </div>
+                <div class="modal-footer border-top-0 pt-0">
+                    <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="submit" class="btn btn-success rounded-3 px-4">Kaydet</button>
                 </div>
             </form>
         </div>
     </div>
-</div><!-- End Vertically centered Modal-->
-<br />
-<div class="card-body">
-    <h5 class="card-title">Kullanıcı Listesi</h5>
-    <div class="table-responsive">
-        <table class="table table-borderless datatable">
-            <thead>
-                <tr>
+</div>
 
-                    <th scope="col">Kullanıcı Adı</th>
-                    <th scope="col">Ad Soyad</th>
-                    <th scope="col">Bina Adı</th>
-                    <th scope="col">Telefon</th>
-
-                    <th scope="col"></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var item in ViewBag.Kullanicilar)
-                {
-
-                    <tr>
-
-                        <td>@item.KullaniciAdi</td>
-                        <td>@item.AdSoyad</td>
-                        <td>@item.BinaAdi</td>
-                        <td>@item.Telefon</td>
-                        <td><a href="/Admin/KullaniciDuzenle/@item.KullaniciID" class="badge bg-warning">Düzenle</a> | <a href="/Admin/KullaniciSil/@item.KullaniciID" class="badge bg-danger">Sil</a> </td>
-                    </tr>
-
-                }
-
-            </tbody>
-        </table>
-        </div>
-
-    </div>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
-    <script>
-    $(document).ready(function() {
+<script>
+    $(document).ready(function () {
         @if (TempData["Hata"] != null)
         {
             <text>
@@ -122,13 +247,16 @@
                 });
             </text>
         }
-    });
 
+        var urlParams = new URLSearchParams(window.location.search);
+        var initialBinaID = urlParams.get('BinaID') || '';
+        if (initialBinaID) {
+            $('#BinaID').val(initialBinaID).trigger('change.select2');
+        }
 
-    </script>
-    <script>
-        function filterUsersByFacility() {
-            var binaID = document.getElementById("BinaID").value;
+        $('#BinaID').on('change', function () {
+            var binaID = $(this).val() || '';
+            if (binaID === initialBinaID) return;
             var url = new URL(window.location.href);
             if (binaID) {
                 url.searchParams.set('BinaID', binaID);
@@ -136,16 +264,66 @@
                 url.searchParams.delete('BinaID');
             }
             window.location.href = url.toString();
+        });
+
+        function setUserViewMode(mode) {
+            if (mode === 'table') {
+                $('#usersCardView').addClass('d-none');
+                $('#usersTableView').removeClass('d-none');
+                $('#btnUserTable').addClass('active');
+                $('#btnUserCards').removeClass('active');
+            } else {
+                $('#usersTableView').addClass('d-none');
+                $('#usersCardView').removeClass('d-none');
+                $('#btnUserCards').addClass('active');
+                $('#btnUserTable').removeClass('active');
+            }
+            localStorage.setItem('admin_kullanicilar_view', mode);
+            filterUsers();
         }
 
-        // Sayfa yüklendiğinde seçili değeri koru
-        document.addEventListener("DOMContentLoaded", function () {
-            var urlParams = new URLSearchParams(window.location.search);
-            var binaID = urlParams.get('BinaID');
-            if (binaID) {
-                document.getElementById("BinaID").value = binaID;
+        function filterUsers() {
+            var q = ($('#userSearchInput').val() || '').toLowerCase().trim();
+            var isTable = !$('#usersTableView').hasClass('d-none');
+            var $container = isTable ? $('#usersTableView') : $('#usersCardView');
+            var count = 0;
+
+            $container.find('.user-item').each(function () {
+                var text = ($(this).data('search') || '').toString();
+                var show = !q || text.indexOf(q) !== -1;
+                $(this).toggle(show);
+                if (show) count++;
+            });
+
+            if ($container.find('.user-item').length > 0) {
+                $('#userNoResult').toggleClass('d-none', count > 0);
             }
+        }
+
+        var savedMode = localStorage.getItem('admin_kullanicilar_view') || 'cards';
+        setUserViewMode(savedMode);
+
+        $('#btnUserCards').on('click', function () { setUserViewMode('cards'); });
+        $('#btnUserTable').on('click', function () { setUserViewMode('table'); });
+        $('#userSearchInput').on('input', filterUsers);
+
+        $(document).on('click', '.btn-user-sil', function (e) {
+            e.preventDefault();
+            var url = $(this).attr('href');
+            var name = $(this).data('name') || 'bu kullanıcıyı';
+            Swal.fire({
+                title: 'Emin misiniz?',
+                text: name + ' silinmiş kullanıcılara taşınacak.',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc3545',
+                cancelButtonText: 'Vazgeç',
+                confirmButtonText: 'Evet, Sil'
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    window.location.href = url;
+                }
+            });
         });
-    </script>
-
-
+    });
+</script>

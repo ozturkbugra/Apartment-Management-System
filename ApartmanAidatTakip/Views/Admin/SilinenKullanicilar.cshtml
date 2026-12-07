@@ -1,47 +1,88 @@
-﻿
+﻿@using ApartmanAidatTakip.Models
 @{
-    ViewBag.Title = "SilinenKullanicilar";
+    ViewBag.Title = "Silinen Kullanıcılar";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
+
+    var kullanicilar = ViewBag.Kullanicilar as List<KullanicilarView> ?? new List<KullanicilarView>();
 }
 
-<div class="card-body">
-    <h5 class="card-title">Silinen Kullanıcı Listesi</h5>
-    <div class="table-responsive">
-        <table class="table table-borderless datatable">
-            <thead>
-                <tr>
-
-                    <th scope="col">Kullanıcı Adı</th>
-                    <th scope="col">Ad Soyad</th>
-                    <th scope="col">Bina Adı</th>
-                    <th scope="col">Telefon</th>
-
-                    <th scope="col"></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var item in ViewBag.Kullanicilar)
-                {
-
-                    <tr>
-
-                        <td>@item.KullaniciAdi</td>
-                        <td>@item.AdSoyad</td>
-                        <td>@item.BinaAdi</td>
-                        <td>@item.Telefon</td>
-                        <td><a href="/Admin/KullaniciGeriAl/@item.KullaniciID" class="badge bg-warning">Geri Al</a> | <a href="/Admin/KullaniciTamamenSil/@item.KullaniciID" class="badge bg-danger">Tamamen Sil</a> </td>
-                    </tr>
-
-                }
-
-            </tbody>
-        </table>
-        </div>
+<div class="admin-page-header">
+    <div>
+        <h1>Silinen Kullanıcılar</h1>
+        <div class="admin-page-subtitle">Pasife alınmış <strong>@kullanicilar.Count</strong> kullanıcı kaydı bulunuyor.</div>
     </div>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <div>
+        <a href="/Admin/Kullanicilar" class="btn btn-outline-primary d-inline-flex align-items-center gap-2 rounded-3">
+            <i class="bi bi-people"></i>
+            <span>Aktif Kullanıcılar</span>
+        </a>
+    </div>
+</div>
 
-    <script>
-    $(document).ready(function() {
+<div class="admin-surface-card">
+    <div class="admin-surface-header">
+        <h5 class="admin-surface-title">
+            <i class="bi bi-person-fill-slash text-danger"></i>
+            <span>Silinen Kullanıcı Listesi</span>
+        </h5>
+        @if (kullanicilar.Count > 0)
+        {
+            <div class="admin-search-wrap" style="max-width: 260px;">
+                <i class="bi bi-search"></i>
+                <input type="text" id="deletedUserSearch" class="form-control" placeholder="Kullanıcı ara...">
+            </div>
+        }
+    </div>
+
+    @if (kullanicilar.Count == 0)
+    {
+        <div class="admin-empty-state">
+            <i class="bi bi-check2-circle text-success"></i>
+            <div class="fw-semibold">Silinmiş kullanıcı kaydı bulunmuyor.</div>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table admin-table" id="deletedUserTable">
+                <thead>
+                    <tr>
+                        <th>Ad Soyad</th>
+                        <th>Kullanıcı Adı</th>
+                        <th>Bina Adı</th>
+                        <th>Telefon</th>
+                        <th class="text-end">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in kullanicilar)
+                    {
+                        string searchBlob = ((item.AdSoyad ?? "") + " " + (item.KullaniciAdi ?? "") + " " + (item.BinaAdi ?? "") + " " + (item.Telefon ?? "")).ToLower();
+                        <tr data-search="@searchBlob">
+                            <td class="fw-semibold">@(string.IsNullOrWhiteSpace(item.AdSoyad) ? "-" : item.AdSoyad)</td>
+                            <td class="text-muted">@@@item.KullaniciAdi</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.BinaAdi) ? "-" : item.BinaAdi)</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.Telefon) ? "-" : item.Telefon)</td>
+                            <td class="text-end">
+                                <div class="d-inline-flex align-items-center gap-1">
+                                    <a href="/Admin/KullaniciGeriAl/@item.KullaniciID" class="btn btn-outline-success btn-sm rounded-3">
+                                        <i class="bi bi-arrow-counterclockwise me-1"></i>Geri Al
+                                    </a>
+                                    <a href="/Admin/KullaniciTamamenSil/@item.KullaniciID" class="btn btn-outline-danger btn-sm rounded-3 btn-perm-delete" data-name="@item.AdSoyad">
+                                        <i class="bi bi-trash me-1"></i>Tamamen Sil
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<script>
+    $(document).ready(function () {
         @if (TempData["Hata"] != null)
         {
             <text>
@@ -63,7 +104,32 @@
                 });
             </text>
         }
+
+        $('#deletedUserSearch').on('input', function () {
+            var q = ($(this).val() || '').toLowerCase().trim();
+            $('#deletedUserTable tbody tr').each(function () {
+                var text = ($(this).data('search') || '').toString();
+                $(this).toggle(!q || text.indexOf(q) !== -1);
+            });
+        });
+
+        $(document).on('click', '.btn-perm-delete', function (e) {
+            e.preventDefault();
+            var url = $(this).attr('href');
+            var name = $(this).data('name') || 'bu kullanıcıyı';
+            Swal.fire({
+                title: 'Kalıcı Olarak Silinsin mi?',
+                text: name + ' kalıcı olarak silinecek ve geri alınamayacak!',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc3545',
+                cancelButtonText: 'Vazgeç',
+                confirmButtonText: 'Evet, Tamamen Sil'
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    window.location.href = url;
+                }
+            });
+        });
     });
-
-
-    </script>
+</script>

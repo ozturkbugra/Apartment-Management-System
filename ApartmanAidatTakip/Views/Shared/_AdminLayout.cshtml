@@ -41,9 +41,8 @@
     <link href="/Content/Admin/assets/css/darkmode.css" rel="stylesheet">
     <script src="/Content/Admin/assets/js/darkmode.js"></script>
 
-    <!-- Favori Sayfalar -->
-    <link href="/Content/Admin/assets/css/favorites.css" rel="stylesheet">
-    <script src="/Content/Admin/assets/js/favorites.js"></script>
+    <!-- Admin Panel Custom Styles -->
+    <link href="/Content/Admin/assets/css/admin-panel.css" rel="stylesheet">
 
 </head>
 
@@ -70,12 +69,6 @@
                 <li class="nav-item">
                     <button type="button" id="darkModeToggle" class="dm-toggle-btn" title="Tema Değiştir">
                         <i class="bi bi-moon-stars-fill"></i><i class="bi bi-sun-fill"></i>
-                    </button>
-                </li>
-
-                <li class="nav-item">
-                    <button type="button" id="favToggle" title="Favori Sayfalar">
-                        <i class="bi bi-star-fill"></i>
                     </button>
                 </li>
 
@@ -199,14 +192,21 @@
 
     <!-- Template Main JS File -->
     <script src="/Content/Admin/assets/js/main.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
-
-    <!-- Initialize Select2 -->
+    <!-- Initialize Select2 & Active Sidebar -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
     <script>
         $(document).ready(function () {
-            // Tüm select elemanlarına select2 uygula
             $('.filter').select2();
+
+            var path = window.location.pathname.toLowerCase().replace(/\/$/, '') || '/admin';
+            $('#sidebar-nav a.nav-link').each(function () {
+                var href = ($(this).attr('href') || '').toLowerCase().replace(/\/$/, '');
+                if (href === path || (href !== '/admin' && path.indexOf(href) === 0)) {
+                    $(this).removeClass('collapsed');
+                }
+            });
         });
     </script>
 </body>

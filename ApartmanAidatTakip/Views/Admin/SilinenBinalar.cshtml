@@ -1,58 +1,95 @@
-﻿
+﻿@using ApartmanAidatTakip.Models
 @{
     ViewBag.Title = "Silinen Binalar";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
+
+    var binalar = ViewBag.Binalar as List<Binalar> ?? new List<Binalar>();
 }
 
-<div class="pagetitle">
-    <h1>Silinen Binalar</h1>
-</div><!-- End Page Title -->
-
-
-<br />
-<div class="card-body">
-    <h5 class="card-title">Silinen Bina Listesi</h5>
-    <div class="table-responsive">
-        <table class="table table-borderless datatable">
-            <thead>
-                <tr>
-
-                    <th scope="col">Bina Adı</th>
-                    <th scope="col">Bina Kullanıcı Adı</th>
-                    <th scope="col">Adres</th>
-                    <th scope="col">Vergi No</th>
-                    <th scope="col">Daire Sayısı</th>
-                    <th scope="col">Sözleşme Başlangıç Tarihi</th>
-                    <th scope="col">Sözleşme Bitiş Tarihi</th>
-                    <th scope="col"></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var item in ViewBag.Binalar)
-                {
-
-                    <tr>
-
-                        <td>@item.BinaAdi</td>
-                        <td>@item.BinaKullaniciAdi</td>
-                        <td>@item.Adres</td>
-                        <td>@item.VergiNo</td>
-                        <td>@item.DaireSayisi</td>
-                        <td>@item.SozlesmeBaslamaTarihi.ToString("dd/MM/yyyy")</td>
-                        <td>@item.SozlesmeBitisTarihi.ToString("dd/MM/yyyy")</td>
-                        <td><a href="/Admin/BinaGeriAl/@item.BinaID" class="badge bg-warning">Geri Al</a> | <a href="/Admin/BinaTamamenSil/@item.BinaID" class="badge bg-danger">Tamamen Sil</a> </td>
-                    </tr>
-
-                }
-
-            </tbody>
-        </table>
-        </div>
+<div class="admin-page-header">
+    <div>
+        <h1>Silinen Binalar</h1>
+        <div class="admin-page-subtitle">Pasife alınmış <strong>@binalar.Count</strong> bina kaydı bulunuyor.</div>
     </div>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <div>
+        <a href="/Admin/Binalar" class="btn btn-outline-primary d-inline-flex align-items-center gap-2 rounded-3">
+            <i class="bi bi-houses"></i>
+            <span>Aktif Binalar</span>
+        </a>
+    </div>
+</div>
 
-    <script>
-    $(document).ready(function() {
+<div class="admin-surface-card">
+    <div class="admin-surface-header">
+        <h5 class="admin-surface-title">
+            <i class="bi bi-house-slash text-danger"></i>
+            <span>Silinen Bina Listesi</span>
+        </h5>
+        @if (binalar.Count > 0)
+        {
+            <div class="admin-search-wrap" style="max-width: 260px;">
+                <i class="bi bi-search"></i>
+                <input type="text" id="deletedBinaSearch" class="form-control" placeholder="Bina ara...">
+            </div>
+        }
+    </div>
+
+    @if (binalar.Count == 0)
+    {
+        <div class="admin-empty-state">
+            <i class="bi bi-check2-circle text-success"></i>
+            <div class="fw-semibold">Silinmiş bina kaydı bulunmuyor.</div>
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table admin-table" id="deletedBinaTable">
+                <thead>
+                    <tr>
+                        <th>Bina</th>
+                        <th>Adres</th>
+                        <th>Vergi No</th>
+                        <th>Daire</th>
+                        <th>Başlangıç</th>
+                        <th>Bitiş Tarihi</th>
+                        <th class="text-end">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in binalar)
+                    {
+                        string searchBlob = ((item.BinaAdi ?? "") + " " + (item.BinaKullaniciAdi ?? "") + " " + (item.Adres ?? "")).ToLower();
+                        <tr data-search="@searchBlob">
+                            <td>
+                                <div class="fw-semibold">@item.BinaAdi</div>
+                                <div class="text-muted small">@item.BinaKullaniciAdi</div>
+                            </td>
+                            <td class="text-muted small">@(string.IsNullOrWhiteSpace(item.Adres) ? "-" : item.Adres)</td>
+                            <td>@(string.IsNullOrWhiteSpace(item.VergiNo) ? "-" : item.VergiNo)</td>
+                            <td><span class="badge bg-light text-dark border">@(item.DaireSayisi ?? 0) Daire</span></td>
+                            <td class="text-muted">@(item.SozlesmeBaslamaTarihi.HasValue ? item.SozlesmeBaslamaTarihi.Value.ToString("dd.MM.yyyy") : "-")</td>
+                            <td class="fw-semibold">@(item.SozlesmeBitisTarihi.HasValue ? item.SozlesmeBitisTarihi.Value.ToString("dd.MM.yyyy") : "-")</td>
+                            <td class="text-end">
+                                <div class="d-inline-flex align-items-center gap-1">
+                                    <a href="/Admin/BinaGeriAl/@item.BinaID" class="btn btn-outline-success btn-sm rounded-3">
+                                        <i class="bi bi-arrow-counterclockwise me-1"></i>Geri Al
+                                    </a>
+                                    <a href="/Admin/BinaTamamenSil/@item.BinaID" class="btn btn-outline-danger btn-sm rounded-3 btn-perm-delete" data-name="@item.BinaAdi">
+                                        <i class="bi bi-trash me-1"></i>Tamamen Sil
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<script>
+    $(document).ready(function () {
         @if (TempData["Hata"] != null)
         {
             <text>
@@ -74,5 +111,32 @@
                 });
             </text>
         }
+
+        $('#deletedBinaSearch').on('input', function () {
+            var q = ($(this).val() || '').toLowerCase().trim();
+            $('#deletedBinaTable tbody tr').each(function () {
+                var text = ($(this).data('search') || '').toString();
+                $(this).toggle(!q || text.indexOf(q) !== -1);
+            });
+        });
+
+        $(document).on('click', '.btn-perm-delete', function (e) {
+            e.preventDefault();
+            var url = $(this).attr('href');
+            var name = $(this).data('name') || 'bu kaydı';
+            Swal.fire({
+                title: 'Kalıcı Olarak Silinsin mi?',
+                text: name + ' kalıcı olarak silinecek ve geri alınamayacak!',
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc3545',
+                cancelButtonText: 'Vazgeç',
+                confirmButtonText: 'Evet, Tamamen Sil'
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    window.location.href = url;
+                }
+            });
+        });
     });
-    </script>
+</script>

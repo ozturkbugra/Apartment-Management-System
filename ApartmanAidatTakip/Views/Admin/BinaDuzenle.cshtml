@@ -1,35 +1,95 @@
-﻿
-@{
-    ViewBag.Title = "BinaDuzenle";
+﻿@{
+    ViewBag.Title = "Bina Düzenle";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
+
+    var bina = ViewBag.b as ApartmanAidatTakip.Models.Binalar;
+    DateTime bitis = bina?.SozlesmeBitisTarihi ?? DateTime.Today;
 }
 
-<h2>Bina Düzenle</h2>
+<div class="admin-page-header">
+    <div>
+        <h1>Bina Düzenle</h1>
+        <div class="admin-page-subtitle">@(bina != null ? bina.BinaAdi : "") bilgilerini ve sözleşme süresini güncelleyin.</div>
+    </div>
+    <div>
+        <a href="/Admin/Binalar" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2 rounded-3">
+            <i class="bi bi-arrow-left"></i>
+            <span>Binalara Dön</span>
+        </a>
+    </div>
+</div>
 
-<form action="/Admin/BinaDuzenle" method="post">
-    <input type="hidden" name="BinaID" value="@ViewBag.b.BinaID" />
-    <label class="mt-2">Bina Adı</label>
-    <input type="text" name="BinaAdi" placeholder="Bina Adı" id="BinaAdi" class="form-control" value="@ViewBag.b.BinaAdi" />
-    <label class="mt-2">Bina Kullanıcı Adı</label>
-    <input type="text" name="BinaKullaniciAdi" placeholder="Bina Kullanıcı Adı" id="BinaKullaniciAdi" class="form-control" value="@ViewBag.b.BinaKullaniciAdi" />
-    <label class="mt-2">Adres</label>
-    <input type="text" name="Adres" placeholder="Adres" id="Adres" class="form-control mt-2" value="@ViewBag.b.Adres" />
-    <label class="mt-2">Vergi No</label>
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="admin-surface-card">
+            <div class="admin-surface-header">
+                <h5 class="admin-surface-title">
+                    <i class="bi bi-building-gear text-primary"></i>
+                    <span>Bina Bilgileri</span>
+                </h5>
+            </div>
+            <div class="p-4">
+                <form action="/Admin/BinaDuzenle" method="post">
+                    <input type="hidden" name="BinaID" value="@(bina != null ? bina.BinaID : 0)" />
 
-    <input type="text" name="VergiNo" placeholder="Vergi No" id="VergiNo" class="form-control mt-2" maxlength="10" value="@ViewBag.b.VergiNo" />
-    <label class="mt-2">Daire Sayısı</label>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="BinaAdi" class="form-label small fw-semibold">Bina Adı</label>
+                            <input type="text" name="BinaAdi" placeholder="Bina Adı" id="BinaAdi" class="form-control rounded-3" value="@(bina != null ? bina.BinaAdi : "")" required />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="BinaKullaniciAdi" class="form-label small fw-semibold">Bina Kullanıcı Adı</label>
+                            <input type="text" name="BinaKullaniciAdi" placeholder="Bina Kullanıcı Adı" id="BinaKullaniciAdi" class="form-control rounded-3" value="@(bina != null ? bina.BinaKullaniciAdi : "")" required />
+                        </div>
+                        <div class="col-12">
+                            <label for="Adres" class="form-label small fw-semibold">Adres</label>
+                            <input type="text" name="Adres" placeholder="Adres" id="Adres" class="form-control rounded-3" value="@(bina != null ? bina.Adres : "")" />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="VergiNo" class="form-label small fw-semibold">Vergi No</label>
+                            <input type="text" name="VergiNo" placeholder="Vergi No" id="VergiNo" class="form-control rounded-3" maxlength="10" value="@(bina != null ? bina.VergiNo : "")" />
+                        </div>
+                        <div class="col-md-6">
+                            <label for="DaireSayisi" class="form-label small fw-semibold">Daire Sayısı</label>
+                            <input type="number" name="DaireSayisi" placeholder="Daire Sayısı" id="DaireSayisi" class="form-control rounded-3" value="@(bina != null ? bina.DaireSayisi : null)" min="1" />
+                        </div>
 
-    <input type="number" name="DaireSayisi" placeholder="Daire Sayısı" id="DaireSayisi" class="form-control mt-2" value="@ViewBag.b.DaireSayisi" />
+                        <div class="col-12">
+                            <hr class="my-2 opacity-25" />
+                            <label for="SozlesmeBitisTarihi" class="form-label small fw-semibold">Sözleşme Bitiş Tarihi</label>
+                            <div class="row g-2 align-items-center">
+                                <div class="col-md-5">
+                                    <input type="date" name="SozlesmeBitisTarihi" id="SozlesmeBitisTarihi" class="form-control rounded-3" value="@bitis.ToString("yyyy-MM-dd")" required />
+                                </div>
+                                <div class="col-md-7">
+                                    <div class="date-preset-grid">
+                                        <button type="button" class="date-preset-btn" data-months="1">+1 Ay</button>
+                                        <button type="button" class="date-preset-btn" data-months="3">+3 Ay</button>
+                                        <button type="button" class="date-preset-btn" data-months="6">+6 Ay</button>
+                                        <button type="button" class="date-preset-btn" data-months="12">+1 Yıl</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="mt-2">
+                                <span class="days-badge badge-ok" id="editRemainingBadge"></span>
+                            </div>
+                        </div>
+                    </div>
 
-    <label class="mt-2">Sözleşme Bitiş Tarihi</label>
-    <input type="date" name="SozlesmeBitisTarihi" id="SozlesmeBitisTarihi" class="form-control mt-2" value="@ViewBag.b.SozlesmeBitisTarihi.ToString("yyyy-MM-dd")" />
-
-    <br />
-    <button type="submit" class="btn btn-warning">Güncelle</button>
-</form>
+                    <div class="d-flex justify-content-end gap-2 mt-4">
+                        <a href="/Admin/Binalar" class="btn btn-light rounded-3 px-3">Vazgeç</a>
+                        <button type="submit" class="btn btn-warning rounded-3 px-4 fw-semibold">
+                            <i class="bi bi-check2-circle me-1"></i>Güncelle
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
 
 <script>
-    $(document).ready(function() {
+    $(document).ready(function () {
         @if (TempData["Hata"] != null)
         {
             <text>
@@ -51,8 +111,58 @@
                 });
             </text>
         }
+
+        var initialIso = $('#SozlesmeBitisTarihi').val();
+
+        function updateRemaining() {
+            var val = $('#SozlesmeBitisTarihi').val();
+            var $badge = $('#editRemainingBadge');
+            if (!val) {
+                $badge.hide();
+                return;
+            }
+            $badge.show();
+            var today = new Date();
+            today.setHours(0, 0, 0, 0);
+            var target = new Date(val + 'T00:00:00');
+            var diff = Math.round((target - today) / (1000 * 60 * 60 * 24));
+            $badge.removeClass('badge-ok badge-soon badge-urgent badge-expired');
+            if (diff < 0) {
+                $badge.addClass('badge-expired').text('Süresi ' + Math.abs(diff) + ' gün geçmiş');
+            } else if (diff === 0) {
+                $badge.addClass('badge-urgent').text('Bugün bitiyor');
+            } else if (diff <= 7) {
+                $badge.addClass('badge-urgent').text(diff + ' gün kaldı');
+            } else if (diff <= 30) {
+                $badge.addClass('badge-soon').text(diff + ' gün kaldı');
+            } else {
+                $badge.addClass('badge-ok').text(diff + ' gün kaldı');
+            }
+        }
+
+        updateRemaining();
+
+        $('.date-preset-btn').on('click', function () {
+            $('.date-preset-btn').removeClass('active');
+            $(this).addClass('active');
+
+            var months = parseInt($(this).data('months'), 10);
+            var today = new Date();
+            today.setHours(0, 0, 0, 0);
+            var base = initialIso ? new Date(initialIso + 'T00:00:00') : new Date(today);
+            if (base < today) base = new Date(today);
+
+            base.setMonth(base.getMonth() + months);
+            var yyyy = base.getFullYear();
+            var mm = String(base.getMonth() + 1).padStart(2, '0');
+            var dd = String(base.getDate()).padStart(2, '0');
+            $('#SozlesmeBitisTarihi').val(yyyy + '-' + mm + '-' + dd);
+            updateRemaining();
+        });
+
+        $('#SozlesmeBitisTarihi').on('input change', function () {
+            $('.date-preset-btn').removeClass('active');
+            updateRemaining();
+        });
     });
-
-
 </script>
-

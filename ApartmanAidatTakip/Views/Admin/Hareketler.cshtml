@@ -1,74 +1,117 @@
-﻿
+﻿@using ApartmanAidatTakip.Models
 @{
     ViewBag.Title = "Hareketler";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
+
+    var binalar = ViewBag.Binalar as List<Binalar> ?? new List<Binalar>();
 }
 
-<div class="pagetitle">
-    <h1>Hareketler</h1>
-</div><!-- End Page Title -->
-
-<form action="/Admin/Hareketler" method="get">
-    <div class="row">
-        <div class="col-3">
-            <select class="form-select filter" name="BinaID">
-                    <option value="">Tüm Binalar</option>
-                @foreach (var item in ViewBag.Binalar)
-                {
-                    <option value="@item.BinaID" @(item.BinaID == ViewBag.BinaID2 ? "selected" : "")> @item.BinaKullaniciAdi</option>
-                }
-            </select>
-        </div>
-        <div class="col-3"> <input type="date" name="tarih1" class="form-control" value="@ViewBag.tarihdeger1" /> </div>
-        <div class="col-3"> <input type="date" name="tarih2" class="form-control" value="@ViewBag.tarihdeger2" /> </div>
-
-        <div class="col-3"> <button type="submit" class="btn btn-danger">Listele</button> </div>
+<div class="admin-page-header">
+    <div>
+        <h1>Sistem Hareketleri</h1>
+        <div class="admin-page-subtitle">Bina ve kullanıcı işlemlerini sayfa yenilenmeden anlık olarak filtreleyin.</div>
     </div>
-</form>
+    <div>
+        <span class="days-badge badge-soon" id="hareketTotalBadge">
+            <i class="bi bi-activity"></i> Yükleniyor...
+        </span>
+    </div>
+</div>
 
-<br />
-<div class="card-body">
-    <h5 class="card-title">Bina Listesi</h5>
-    <div class="table-responsive">
-        <table class="table table-borderless datatable">
+<!-- Filtre Araç Çubuğu -->
+<div class="admin-surface-card mb-4">
+    <div class="p-3 p-md-4">
+        <div class="row g-3 align-items-end">
+            <div class="col-lg-3 col-md-6">
+                <label class="form-label small fw-semibold text-muted">Bina</label>
+                <select class="form-select filter" id="hBinaID">
+                    <option value="">Tüm Binalar</option>
+                    @foreach (var item in binalar)
+                    {
+                        <option value="@item.BinaID" @(item.BinaID == ViewBag.BinaID2 ? "selected" : "")>@item.BinaKullaniciAdi</option>
+                    }
+                </select>
+            </div>
+            <div class="col-lg-2 col-md-3 col-6">
+                <label class="form-label small fw-semibold text-muted">Başlangıç</label>
+                <input type="date" id="hTarih1" class="form-control rounded-3" value="@ViewBag.tarihdeger1" />
+            </div>
+            <div class="col-lg-2 col-md-3 col-6">
+                <label class="form-label small fw-semibold text-muted">Bitiş</label>
+                <input type="date" id="hTarih2" class="form-control rounded-3" value="@ViewBag.tarihdeger2" />
+            </div>
+            <div class="col-lg-3 col-md-8">
+                <label class="form-label small fw-semibold text-muted">Arama</label>
+                <div class="admin-search-wrap" style="max-width: 100%;">
+                    <i class="bi bi-search"></i>
+                    <input type="text" id="hArama" class="form-control" placeholder="Açıklama, kullanıcı, bina ara..." />
+                </div>
+            </div>
+            <div class="col-lg-2 col-md-4 d-grid">
+                <button type="button" id="hYenileBtn" class="btn btn-primary rounded-3 d-inline-flex align-items-center justify-content-center gap-2" style="height: 38px;">
+                    <i class="bi bi-arrow-clockwise"></i>
+                    <span>Yenile</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-3 border-top border-opacity-10">
+            <!-- Tür Filtreleri -->
+            <div class="admin-filter-group" id="hTurGroup">
+                <button type="button" class="admin-filter-pill active" data-tur="">Tümü</button>
+                <button type="button" class="admin-filter-pill" data-tur="Ekleme">Ekleme</button>
+                <button type="button" class="admin-filter-pill" data-tur="Güncelleme">Güncelleme</button>
+                <button type="button" class="admin-filter-pill" data-tur="Silme">Silme</button>
+            </div>
+
+            <!-- Hızlı Tarih Seçenekleri -->
+            <div class="admin-filter-group" id="hDatePresetGroup">
+                <button type="button" class="admin-filter-pill" data-preset="today">Bugün</button>
+                <button type="button" class="admin-filter-pill active" data-preset="7days">Son 7 Gün</button>
+                <button type="button" class="admin-filter-pill" data-preset="month">Bu Ay</button>
+                <button type="button" class="admin-filter-pill" data-preset="all">Tüm Zamanlar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Hareket Tablosu -->
+<div class="admin-surface-card">
+    <div id="hLoading" class="hareket-loading d-none">
+        <div class="spinner-border text-primary mb-2" role="status"></div>
+        <div class="small fw-semibold">Hareketler yükleniyor...</div>
+    </div>
+
+    <div id="hEmpty" class="admin-empty-state d-none">
+        <i class="bi bi-inbox"></i>
+        <div class="fw-semibold">Seçilen kriterlere uygun hareket kaydı bulunamadı.</div>
+    </div>
+
+    <div class="table-responsive" id="hTableWrap">
+        <table class="table admin-table">
             <thead>
                 <tr>
-
-                    <th scope="col">Bina Adı</th>
-                    <th scope="col">Kullanıcı Adı</th>
-                    <th scope="col">Ad Soyad</th>
-                    <th scope="col">Olay Açıklama</th>
-                    <th scope="col">Tarih</th>
-                    <th scope="col">Tür</th>
-
+                    <th>Tarih</th>
+                    <th>Bina</th>
+                    <th>Kullanıcı</th>
+                    <th>Olay Açıklaması</th>
+                    <th>Tür</th>
                 </tr>
             </thead>
-            <tbody>
-                @foreach (var item in ViewBag.Hareketler)
-                {
-
-                    <tr>
-
-                        <td>@item.BinaAdi</td>
-                        <td>@item.KullaniciAdi</td>
-                        <td>@item.AdSoyad</td>
-                        <td>@item.OlayAciklama</td>
-                        <td>@item.Tarih</td>
-                        <td>@item.Tur</td>
-                    </tr>
-
-                }
-
-            </tbody>
+            <tbody id="hTableBody"></tbody>
         </table>
     </div>
-   
 
+    <div class="admin-pagination" id="hPagination">
+        <div class="small text-muted" id="hPageInfo">-</div>
+        <nav aria-label="Hareket sayfalandırma">
+            <ul class="pagination pagination-sm mb-0" id="hPageList"></ul>
+        </nav>
+    </div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <script>
-    $(document).ready(function() {
+    $(document).ready(function () {
         @if (TempData["Hata"] != null)
         {
             <text>
@@ -90,18 +133,194 @@
                 });
             </text>
         }
-    });
 
+        var currentPage = 1;
+        var totalPages = 1;
+        var selectedTur = '';
+        var searchTimer = null;
 
-</script>
-
-<script>
-    // Sayfa yüklendiğinde seçili değeri koru
-    document.addEventListener("DOMContentLoaded", function () {
-        var urlParams = new URLSearchParams(window.location.search);
-        var binaID = urlParams.get('BinaID');
-        if (binaID) {
-            document.getElementById("BinaID").value = binaID;
+        function escapeHtml(str) {
+            return $('<div>').text(str || '').html();
         }
+
+        function turBadgeHtml(tur) {
+            var t = (tur || '-').toLowerCase();
+            var cls = 'tur-other';
+            var icon = 'bi-dot';
+            if (t.indexOf('ekle') !== -1 || t.indexOf('oluştur') !== -1) {
+                cls = 'tur-add';
+                icon = 'bi-plus-circle';
+            } else if (t.indexOf('güncelle') !== -1 || t.indexOf('düzenle') !== -1) {
+                cls = 'tur-update';
+                icon = 'bi-pencil';
+            } else if (t.indexOf('sil') !== -1 || t.indexOf('iptal') !== -1) {
+                cls = 'tur-delete';
+                icon = 'bi-trash';
+            }
+            return '<span class="tur-badge ' + cls + '"><i class="bi ' + icon + '"></i> ' + escapeHtml(tur) + '</span>';
+        }
+
+        function renderPagination(page, total) {
+            var $ul = $('#hPageList').empty();
+            if (total <= 1) return;
+
+            function addItem(label, targetPage, disabled, active) {
+                var cls = 'page-item' + (disabled ? ' disabled' : '') + (active ? ' active' : '');
+                var $li = $('<li class="' + cls + '"></li>');
+                var $a = $('<a class="page-link" href="#"></a>').html(label);
+                if (!disabled && !active) {
+                    $a.on('click', function (e) {
+                        e.preventDefault();
+                        loadHareketler(targetPage);
+                    });
+                } else {
+                    $a.on('click', function (e) { e.preventDefault(); });
+                }
+                $li.append($a);
+                $ul.append($li);
+            }
+
+            addItem('<i class="bi bi-chevron-left"></i>', page - 1, page <= 1, false);
+
+            var pages = [];
+            pages.push(1);
+            var start = Math.max(2, page - 2);
+            var end = Math.min(total - 1, page + 2);
+            if (start > 2) pages.push('...');
+            for (var i = start; i <= end; i++) pages.push(i);
+            if (end < total - 1) pages.push('...');
+            if (total > 1) pages.push(total);
+
+            $.each(pages, function (_, p) {
+                if (p === '...') {
+                    addItem('...', page, true, false);
+                } else {
+                    addItem(p, p, false, p === page);
+                }
+            });
+
+            addItem('<i class="bi bi-chevron-right"></i>', page + 1, page >= total, false);
+        }
+
+        function loadHareketler(page) {
+            currentPage = page || 1;
+            $('#hLoading').removeClass('d-none');
+            $('#hEmpty').addClass('d-none');
+            $('#hTableWrap').addClass('d-none');
+
+            var url = new URL(window.location.href);
+            url.searchParams.set('sayfa', currentPage);
+            window.history.replaceState(null, '', url.toString());
+
+            $.getJSON('/Admin/HareketlerGetir', {
+                binaId: $('#hBinaID').val() || null,
+                tarih1: $('#hTarih1').val() || null,
+                tarih2: $('#hTarih2').val() || null,
+                tur: selectedTur,
+                arama: ($('#hArama').val() || '').trim(),
+                sayfa: currentPage,
+                adet: 30
+            }).done(function (res) {
+                if (!res || !res.success) {
+                    Swal.fire({ icon: 'error', title: 'Hata', text: (res && res.message) || 'Hareketler yüklenemedi.' });
+                    return;
+                }
+
+                totalPages = res.toplamSayfa || 1;
+                currentPage = res.sayfa || 1;
+                $('#hareketTotalBadge').html('<i class="bi bi-activity"></i> ' + res.toplamKayit + ' kayıt');
+
+                var $tbody = $('#hTableBody').empty();
+                if (!res.liste || res.liste.length === 0) {
+                    $('#hEmpty').removeClass('d-none');
+                    $('#hTableWrap').addClass('d-none');
+                    $('#hPagination').addClass('d-none');
+                    return;
+                }
+
+                $.each(res.liste, function (_, item) {
+                    var row = '<tr>' +
+                        '<td class="text-nowrap text-muted small">' + escapeHtml(item.Tarih) + '</td>' +
+                        '<td class="fw-semibold">' + escapeHtml(item.BinaAdi) + '</td>' +
+                        '<td>' +
+                            '<div class="fw-semibold">' + escapeHtml(item.AdSoyad) + '</div>' +
+                            '<div class="text-muted small">@@' + escapeHtml(item.KullaniciAdi) + '</div>' +
+                        '</td>' +
+                        '<td>' + escapeHtml(item.OlayAciklama) + '</td>' +
+                        '<td>' + turBadgeHtml(item.Tur) + '</td>' +
+                    '</tr>';
+                    $tbody.append(row);
+                });
+
+                $('#hTableWrap').removeClass('d-none');
+                $('#hPagination').removeClass('d-none');
+                $('#hPageInfo').text('Sayfa ' + currentPage + ' / ' + totalPages + ' · Toplam ' + res.toplamKayit + ' kayıt');
+                renderPagination(currentPage, totalPages);
+            }).fail(function () {
+                Swal.fire({ icon: 'error', title: 'Hata', text: 'Sunucu ile iletişim kurulamadı.' });
+            }).always(function () {
+                $('#hLoading').addClass('d-none');
+            });
+        }
+
+        function toIso(d) {
+            var yyyy = d.getFullYear();
+            var mm = String(d.getMonth() + 1).padStart(2, '0');
+            var dd = String(d.getDate()).padStart(2, '0');
+            return yyyy + '-' + mm + '-' + dd;
+        }
+
+        $('#hDatePresetGroup .admin-filter-pill').on('click', function () {
+            $('#hDatePresetGroup .admin-filter-pill').removeClass('active');
+            $(this).addClass('active');
+            var preset = $(this).data('preset');
+            var today = new Date();
+            if (preset === 'today') {
+                $('#hTarih1').val(toIso(today));
+                $('#hTarih2').val(toIso(today));
+            } else if (preset === '7days') {
+                var d7 = new Date(today);
+                d7.setDate(d7.getDate() - 7);
+                $('#hTarih1').val(toIso(d7));
+                $('#hTarih2').val(toIso(today));
+            } else if (preset === 'month') {
+                var first = new Date(today.getFullYear(), today.getMonth(), 1);
+                $('#hTarih1').val(toIso(first));
+                $('#hTarih2').val(toIso(today));
+            } else {
+                $('#hTarih1').val('');
+                $('#hTarih2').val('');
+            }
+            loadHareketler(1);
+        });
+
+        $('#hTurGroup .admin-filter-pill').on('click', function () {
+            $('#hTurGroup .admin-filter-pill').removeClass('active');
+            $(this).addClass('active');
+            selectedTur = $(this).data('tur') || '';
+            loadHareketler(1);
+        });
+
+        $('#hBinaID, #hTarih1, #hTarih2').on('change', function () {
+            if (this.id === 'hTarih1' || this.id === 'hTarih2') {
+                $('#hDatePresetGroup .admin-filter-pill').removeClass('active');
+            }
+            loadHareketler(1);
+        });
+
+        $('#hArama').on('input', function () {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(function () {
+                loadHareketler(1);
+            }, 300);
+        });
+
+        $('#hYenileBtn').on('click', function () {
+            loadHareketler(currentPage);
+        });
+
+        var initParams = new URLSearchParams(window.location.search);
+        var initSayfa = parseInt(initParams.get('sayfa'), 10) || 1;
+        loadHareketler(initSayfa);
     });
 </script>

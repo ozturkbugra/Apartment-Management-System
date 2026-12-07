@@ -318,6 +318,7 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="Content\Admin\assets\css\style.css" />
+    <Content Include="Content\Admin\assets\css\admin-panel.css" />
     <Content Include="Content\Admin\assets\css\darkmode.css" />
     <Content Include="Content\Admin\assets\js\darkmode.js" />
     <Content Include="Content\Admin\assets\css\favorites.css" />
