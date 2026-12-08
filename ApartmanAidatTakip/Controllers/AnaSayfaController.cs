@@ -549,6 +549,16 @@ namespace ApartmanAidatTakip.Controllers
             int previousMonth = (currentMonth == 1) ? 12 : currentMonth - 1;
             int previousYear = (currentMonth == 1) ? currentYear - 1 : currentYear;
 
+            // --- 2.5 PARMAK İZİ TABANLI CACHE KONTROLÜ ---
+            string parmakIzi = BinaParmakIziGetir(BinaID);
+            string cacheKey = string.Format("AnaSayfaOzet_{0}_{1}_{2}", BinaID, currentYear, currentMonth);
+            var cachedOzet = System.Web.HttpRuntime.Cache[cacheKey] as AnaSayfaOzetCache;
+            if (cachedOzet != null && cachedOzet.ParmakIzi == parmakIzi)
+            {
+                OzetViewBagDoldur(cachedOzet);
+                return View();
+            }
+
             // --- 3. BU AYIN VERİLERİ (RAM DOSTU - AsNoTracking) ---
             var buAyGiderListesi = db.GiderViews.AsNoTracking()
                 .Where(x => x.BinaID == BinaID && x.Durum == "A" && x.GiderTarih.Value.Year == currentYear && x.GiderTarih.Value.Month == currentMonth)
@@ -780,7 +790,132 @@ namespace ApartmanAidatTakip.Controllers
             ViewBag.BorcuOlmayanlar = borclar.Count(x => x <= 0);
             ViewBag.BorcuOlanlar = borclar.Count(x => x > 0);
 
+            var yeniCache = new AnaSayfaOzetCache
+            {
+                ParmakIzi = parmakIzi,
+                MakbuzSatirlar = grupluMakbuzlar,
+                AyGelir = makbuzgelir + tahsilatgelir,
+                AyGider = aygider,
+                Giderler = ViewBag.Giderler as List<GiderView>,
+                Tahsilatlar = ViewBag.Tahsilatlar as List<Tahsilat>,
+                Alacak = toplamBorc,
+                ToplamAlacak = toplamBorc,
+                ToplamGelir = ViewBag.ToplamGelir,
+                ToplamGider = ViewBag.ToplamGider,
+                Kasa = ViewBag.Kasa,
+                EkBakiye = ViewBag.EkBakiye,
+                AidatBakiye = ViewBag.AidatBakiye,
+                Degisim = ViewBag.Degisim,
+                DegisimTutar = ViewBag.DegisimTutar,
+                GiderDegisim = ViewBag.GiderDegisim,
+                GiderDegisimTutar = ViewBag.GiderDegisimTutar,
+                KasaDegisim = ViewBag.KasaDegisim,
+                KasaDegisimTutar = ViewBag.KasaDegisimTutar,
+                BorcuOlmayanlar = ViewBag.BorcuOlmayanlar,
+                BorcuOlanlar = ViewBag.BorcuOlanlar
+            };
+            System.Web.HttpRuntime.Cache.Insert(
+                cacheKey,
+                yeniCache,
+                null,
+                System.Web.Caching.Cache.NoAbsoluteExpiration,
+                System.Web.Caching.Cache.NoSlidingExpiration);
+
             return View();
+        }
+
+        private class AnaSayfaParmakIziDto
+        {
+            public int MakbuzSayi { get; set; }
+            public int SonMakbuzID { get; set; }
+            public decimal MakbuzToplam { get; set; }
+            public int GiderSayi { get; set; }
+            public int SonGiderID { get; set; }
+            public decimal GiderToplam { get; set; }
+            public int TahsilatSayi { get; set; }
+            public int SonTahsilatID { get; set; }
+            public decimal TahsilatToplam { get; set; }
+            public decimal BorcToplam { get; set; }
+            public int BorcluSayi { get; set; }
+            public int KasaSayi { get; set; }
+            public decimal AcilisToplam { get; set; }
+        }
+
+        private class AnaSayfaOzetCache
+        {
+            public string ParmakIzi { get; set; }
+            public List<MakbuzGrupModel> MakbuzSatirlar { get; set; }
+            public decimal AyGelir { get; set; }
+            public decimal AyGider { get; set; }
+            public List<GiderView> Giderler { get; set; }
+            public List<Tahsilat> Tahsilatlar { get; set; }
+            public decimal Alacak { get; set; }
+            public decimal ToplamAlacak { get; set; }
+            public decimal ToplamGelir { get; set; }
+            public decimal ToplamGider { get; set; }
+            public decimal? Kasa { get; set; }
+            public decimal? EkBakiye { get; set; }
+            public decimal? AidatBakiye { get; set; }
+            public int Degisim { get; set; }
+            public decimal DegisimTutar { get; set; }
+            public int GiderDegisim { get; set; }
+            public decimal GiderDegisimTutar { get; set; }
+            public int KasaDegisim { get; set; }
+            public decimal KasaDegisimTutar { get; set; }
+            public int BorcuOlmayanlar { get; set; }
+            public int BorcuOlanlar { get; set; }
+        }
+
+        private string BinaParmakIziGetir(int binaId)
+        {
+            var fp = db.Database.SqlQuery<AnaSayfaParmakIziDto>(@"
+                SELECT
+                    (SELECT COUNT(*) FROM Makbuz WHERE BinaID = @p0 AND Durum = 'A') AS MakbuzSayi,
+                    (SELECT ISNULL(MAX(MakbuzID), 0) FROM Makbuz WHERE BinaID = @p0 AND Durum = 'A') AS SonMakbuzID,
+                    (SELECT ISNULL(SUM(MabuzTutar), 0) FROM Makbuz WHERE BinaID = @p0 AND Durum = 'A') AS MakbuzToplam,
+                    (SELECT COUNT(*) FROM Gider WHERE BinaID = @p0 AND Durum = 'A') AS GiderSayi,
+                    (SELECT ISNULL(MAX(GiderID), 0) FROM Gider WHERE BinaID = @p0 AND Durum = 'A') AS SonGiderID,
+                    (SELECT ISNULL(SUM(GiderTutar), 0) FROM Gider WHERE BinaID = @p0 AND Durum = 'A') AS GiderToplam,
+                    (SELECT COUNT(*) FROM Tahsilat WHERE BinaID = @p0 AND Durum = 'A') AS TahsilatSayi,
+                    (SELECT ISNULL(MAX(TahsilatID), 0) FROM Tahsilat WHERE BinaID = @p0 AND Durum = 'A') AS SonTahsilatID,
+                    (SELECT ISNULL(SUM(TahsilatTutar), 0) FROM Tahsilat WHERE BinaID = @p0 AND Durum = 'A') AS TahsilatToplam,
+                    (SELECT ISNULL(SUM(Borc), 0) FROM Daireler WHERE BinaID = @p0) AS BorcToplam,
+                    (SELECT COUNT(*) FROM Daireler WHERE BinaID = @p0 AND Borc > 0) AS BorcluSayi,
+                    (SELECT COUNT(*) FROM Kasa WHERE BinaID = @p0) AS KasaSayi,
+                    (SELECT ISNULL(SUM(ToplamTutar), 0) FROM AcilisBakiye WHERE BinaID = @p0) AS AcilisToplam
+            ", binaId).FirstOrDefault();
+
+            if (fp == null) return "";
+            return string.Join("|",
+                fp.MakbuzSayi, fp.SonMakbuzID, fp.MakbuzToplam.ToString(CultureInfo.InvariantCulture),
+                fp.GiderSayi, fp.SonGiderID, fp.GiderToplam.ToString(CultureInfo.InvariantCulture),
+                fp.TahsilatSayi, fp.SonTahsilatID, fp.TahsilatToplam.ToString(CultureInfo.InvariantCulture),
+                fp.BorcToplam.ToString(CultureInfo.InvariantCulture), fp.BorcluSayi,
+                fp.KasaSayi, fp.AcilisToplam.ToString(CultureInfo.InvariantCulture));
+        }
+
+        private void OzetViewBagDoldur(AnaSayfaOzetCache c)
+        {
+            ViewBag.MakbuzSatirlar = c.MakbuzSatirlar;
+            ViewBag.aygelir = c.AyGelir;
+            ViewBag.aygider = c.AyGider;
+            ViewBag.Giderler = c.Giderler;
+            ViewBag.Tahsilatlar = c.Tahsilatlar;
+            ViewBag.alacak = c.Alacak;
+            ViewBag.ToplamAlacak = c.ToplamAlacak;
+            ViewBag.ToplamGelir = c.ToplamGelir;
+            ViewBag.ToplamGider = c.ToplamGider;
+            ViewBag.Kasa = c.Kasa;
+            ViewBag.EkBakiye = c.EkBakiye;
+            ViewBag.AidatBakiye = c.AidatBakiye;
+            ViewBag.Degisim = c.Degisim;
+            ViewBag.DegisimTutar = c.DegisimTutar;
+            ViewBag.GiderDegisim = c.GiderDegisim;
+            ViewBag.GiderDegisimTutar = c.GiderDegisimTutar;
+            ViewBag.KasaDegisim = c.KasaDegisim;
+            ViewBag.KasaDegisimTutar = c.KasaDegisimTutar;
+            ViewBag.BorcuOlmayanlar = c.BorcuOlmayanlar;
+            ViewBag.BorcuOlanlar = c.BorcuOlanlar;
         }
 
         private static string RastgelePinUret()
