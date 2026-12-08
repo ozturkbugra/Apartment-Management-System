@@ -195,6 +195,7 @@
     <Compile Include="Helpers\LoginRateLimiter.cs" />
     <Compile Include="Helpers\CookieSecurityHelper.cs" />
     <Compile Include="Helpers\TelefonHelper.cs" />
+    <Compile Include="Helpers\BinaCacheHelper.cs" />
     <Compile Include="Filters\BinaYetkiFilter.cs" />
     <Compile Include="Helpers\VeriBaslangic.cs" />
     <Compile Include="Helpers\TwoFactorHelper.cs" />

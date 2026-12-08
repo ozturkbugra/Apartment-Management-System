@@ -550,7 +550,7 @@ namespace ApartmanAidatTakip.Controllers
             int previousYear = (currentMonth == 1) ? currentYear - 1 : currentYear;
 
             // --- 2.5 PARMAK İZİ TABANLI CACHE KONTROLÜ ---
-            string parmakIzi = BinaParmakIziGetir(BinaID);
+            string parmakIzi = BinaCacheHelper.ParmakIziGetir(db, BinaID);
             string cacheKey = string.Format("AnaSayfaOzet_{0}_{1}_{2}", BinaID, currentYear, currentMonth);
             var cachedOzet = System.Web.HttpRuntime.Cache[cacheKey] as AnaSayfaOzetCache;
             if (cachedOzet != null && cachedOzet.ParmakIzi == parmakIzi)
@@ -824,23 +824,6 @@ namespace ApartmanAidatTakip.Controllers
             return View();
         }
 
-        private class AnaSayfaParmakIziDto
-        {
-            public int MakbuzSayi { get; set; }
-            public int SonMakbuzID { get; set; }
-            public decimal MakbuzToplam { get; set; }
-            public int GiderSayi { get; set; }
-            public int SonGiderID { get; set; }
-            public decimal GiderToplam { get; set; }
-            public int TahsilatSayi { get; set; }
-            public int SonTahsilatID { get; set; }
-            public decimal TahsilatToplam { get; set; }
-            public decimal BorcToplam { get; set; }
-            public int BorcluSayi { get; set; }
-            public int KasaSayi { get; set; }
-            public decimal AcilisToplam { get; set; }
-        }
-
         private class AnaSayfaOzetCache
         {
             public string ParmakIzi { get; set; }
@@ -864,34 +847,6 @@ namespace ApartmanAidatTakip.Controllers
             public decimal KasaDegisimTutar { get; set; }
             public int BorcuOlmayanlar { get; set; }
             public int BorcuOlanlar { get; set; }
-        }
-
-        private string BinaParmakIziGetir(int binaId)
-        {
-            var fp = db.Database.SqlQuery<AnaSayfaParmakIziDto>(@"
-                SELECT
-                    (SELECT COUNT(*) FROM Makbuz WHERE BinaID = @p0 AND Durum = 'A') AS MakbuzSayi,
-                    (SELECT ISNULL(MAX(MakbuzID), 0) FROM Makbuz WHERE BinaID = @p0 AND Durum = 'A') AS SonMakbuzID,
-                    (SELECT ISNULL(SUM(MabuzTutar), 0) FROM Makbuz WHERE BinaID = @p0 AND Durum = 'A') AS MakbuzToplam,
-                    (SELECT COUNT(*) FROM Gider WHERE BinaID = @p0 AND Durum = 'A') AS GiderSayi,
-                    (SELECT ISNULL(MAX(GiderID), 0) FROM Gider WHERE BinaID = @p0 AND Durum = 'A') AS SonGiderID,
-                    (SELECT ISNULL(SUM(GiderTutar), 0) FROM Gider WHERE BinaID = @p0 AND Durum = 'A') AS GiderToplam,
-                    (SELECT COUNT(*) FROM Tahsilat WHERE BinaID = @p0 AND Durum = 'A') AS TahsilatSayi,
-                    (SELECT ISNULL(MAX(TahsilatID), 0) FROM Tahsilat WHERE BinaID = @p0 AND Durum = 'A') AS SonTahsilatID,
-                    (SELECT ISNULL(SUM(TahsilatTutar), 0) FROM Tahsilat WHERE BinaID = @p0 AND Durum = 'A') AS TahsilatToplam,
-                    (SELECT ISNULL(SUM(Borc), 0) FROM Daireler WHERE BinaID = @p0) AS BorcToplam,
-                    (SELECT COUNT(*) FROM Daireler WHERE BinaID = @p0 AND Borc > 0) AS BorcluSayi,
-                    (SELECT COUNT(*) FROM Kasa WHERE BinaID = @p0) AS KasaSayi,
-                    (SELECT ISNULL(SUM(ToplamTutar), 0) FROM AcilisBakiye WHERE BinaID = @p0) AS AcilisToplam
-            ", binaId).FirstOrDefault();
-
-            if (fp == null) return "";
-            return string.Join("|",
-                fp.MakbuzSayi, fp.SonMakbuzID, fp.MakbuzToplam.ToString(CultureInfo.InvariantCulture),
-                fp.GiderSayi, fp.SonGiderID, fp.GiderToplam.ToString(CultureInfo.InvariantCulture),
-                fp.TahsilatSayi, fp.SonTahsilatID, fp.TahsilatToplam.ToString(CultureInfo.InvariantCulture),
-                fp.BorcToplam.ToString(CultureInfo.InvariantCulture), fp.BorcluSayi,
-                fp.KasaSayi, fp.AcilisToplam.ToString(CultureInfo.InvariantCulture));
         }
 
         private void OzetViewBagDoldur(AnaSayfaOzetCache c)
@@ -4466,59 +4421,63 @@ namespace ApartmanAidatTakip.Controllers
             HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
             int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
 
-            var daireler = db.Dairelers.AsNoTracking()
-                .Where(x => x.BinaID == BinaID && x.Borc > 0)
-                .OrderBy(x => x.DaireNo)
-                .ToList();
-
-            var odenmemisAidatlar = db.Aidats.AsNoTracking()
-                .Where(x => x.BinaID == BinaID && x.Durum == "A")
-                .OrderBy(x => x.AidatYil)
-                .ThenBy(x => x.AidatID)
-                .ToList();
-
-            var odenmemisEkler = db.Eks.AsNoTracking()
-                .Where(x => x.BinaID == BinaID && x.Durum == "A")
-                .OrderBy(x => x.EkYil)
-                .ThenBy(x => x.EkID)
-                .ToList();
-
-            var aidatMap = odenmemisAidatlar.GroupBy(x => x.DaireNo).ToDictionary(g => g.Key, g => g.ToList());
-            var ekMap = odenmemisEkler.GroupBy(x => x.DaireNo).ToDictionary(g => g.Key, g => g.ToList());
-
-            var sonTanim = db.AidatTanims.AsNoTracking()
-                .Where(x => x.BinaID == BinaID)
-                .OrderByDescending(x => x.AidatYil)
-                .ThenByDescending(x => x.AidatAy)
-                .FirstOrDefault();
-            decimal aylikAidatTutar = sonTanim?.Tutar ?? 0;
-
-            var tumListe = new List<BorcluDaireListe>();
-            foreach (var d in daireler)
+            var tumListe = BinaCacheHelper.GetOrCompute(db, BinaID, "BorcluDaireler_" + BinaID, () =>
             {
-                var aList = aidatMap.ContainsKey(d.DaireNo) ? aidatMap[d.DaireNo] : new List<Aidat>();
-                var eList = ekMap.ContainsKey(d.DaireNo) ? ekMap[d.DaireNo] : new List<Ek>();
+                var daireler = db.Dairelers.AsNoTracking()
+                    .Where(x => x.BinaID == BinaID && x.Borc > 0)
+                    .OrderBy(x => x.DaireNo)
+                    .ToList();
 
-                int aySayisi = aList.Count;
-                int ekSayisi = eList.Count;
-                bool coklu = aySayisi > 1 || (aySayisi == 0 && aylikAidatTutar > 0 && (d.Borc ?? 0) >= (aylikAidatTutar * 1.5m));
+                var odenmemisAidatlar = db.Aidats.AsNoTracking()
+                    .Where(x => x.BinaID == BinaID && x.Durum == "A")
+                    .OrderBy(x => x.AidatYil)
+                    .ThenBy(x => x.AidatID)
+                    .ToList();
 
-                tumListe.Add(new BorcluDaireListe
+                var odenmemisEkler = db.Eks.AsNoTracking()
+                    .Where(x => x.BinaID == BinaID && x.Durum == "A")
+                    .OrderBy(x => x.EkYil)
+                    .ThenBy(x => x.EkID)
+                    .ToList();
+
+                var aidatMap = odenmemisAidatlar.GroupBy(x => x.DaireNo).ToDictionary(g => g.Key, g => g.ToList());
+                var ekMap = odenmemisEkler.GroupBy(x => x.DaireNo).ToDictionary(g => g.Key, g => g.ToList());
+
+                var sonTanim = db.AidatTanims.AsNoTracking()
+                    .Where(x => x.BinaID == BinaID)
+                    .OrderByDescending(x => x.AidatYil)
+                    .ThenByDescending(x => x.AidatAy)
+                    .FirstOrDefault();
+                decimal aylikAidatTutar = sonTanim?.Tutar ?? 0;
+
+                var liste = new List<BorcluDaireListe>();
+                foreach (var d in daireler)
                 {
-                    DaireID = d.DaireID,
-                    DaireNo = d.DaireNo,
-                    AdSoyad = d.AdSoyad,
-                    Telefon = d.Telefon,
-                    TC = d.TC,
-                    DaireDurum = d.DaireDurum,
-                    Borc = d.Borc ?? 0,
-                    GecikenAySayisi = aySayisi,
-                    GecikenEkSayisi = ekSayisi,
-                    BorcluAylar = aList.Select(a => a.AidatAy + " " + a.AidatYil).ToList(),
-                    BorcluEkler = eList.Select(e => e.EkAy + " " + e.EkYil + " (Demirbaş)").ToList(),
-                    CokluBorcluMu = coklu
-                });
-            }
+                    var aList = aidatMap.ContainsKey(d.DaireNo) ? aidatMap[d.DaireNo] : new List<Aidat>();
+                    var eList = ekMap.ContainsKey(d.DaireNo) ? ekMap[d.DaireNo] : new List<Ek>();
+
+                    int aySayisi = aList.Count;
+                    int ekSayisi = eList.Count;
+                    bool coklu = aySayisi > 1 || (aySayisi == 0 && aylikAidatTutar > 0 && (d.Borc ?? 0) >= (aylikAidatTutar * 1.5m));
+
+                    liste.Add(new BorcluDaireListe
+                    {
+                        DaireID = d.DaireID,
+                        DaireNo = d.DaireNo,
+                        AdSoyad = d.AdSoyad,
+                        Telefon = d.Telefon,
+                        TC = d.TC,
+                        DaireDurum = d.DaireDurum,
+                        Borc = d.Borc ?? 0,
+                        GecikenAySayisi = aySayisi,
+                        GecikenEkSayisi = ekSayisi,
+                        BorcluAylar = aList.Select(a => a.AidatAy + " " + a.AidatYil).ToList(),
+                        BorcluEkler = eList.Select(e => e.EkAy + " " + e.EkYil + " (Demirbaş)").ToList(),
+                        CokluBorcluMu = coklu
+                    });
+                }
+                return liste;
+            });
 
             ViewBag.ToplamBorcluSayisi = tumListe.Count;
             ViewBag.CokluBorcluSayisi = tumListe.Count(x => x.CokluBorcluMu);
@@ -5229,6 +5188,36 @@ namespace ApartmanAidatTakip.Controllers
             return ad.Contains("demirba");
         }
 
+        private class AidatHesaplamaCacheDto
+        {
+            public List<int> Yillar { get; set; }
+            public int DaireSayisi { get; set; }
+            public int AySayisi { get; set; }
+            public List<Models.AidatHesaplamaGrup> Gruplar { get; set; }
+            public decimal DemirbasGider { get; set; }
+            public decimal AidatGider { get; set; }
+            public decimal ToplamGider { get; set; }
+            public decimal ToplananAidat { get; set; }
+            public decimal ToplananDemirbas { get; set; }
+            public int OncekiYil { get; set; }
+            public decimal OncekiAidatGider { get; set; }
+            public decimal OncekiToplamGider { get; set; }
+            public decimal OncekiToplananAidat { get; set; }
+            public bool OncekiVarMi { get; set; }
+            public decimal[] AylikThis { get; set; }
+            public decimal[] AylikPrev { get; set; }
+            public int AyThis { get; set; }
+            public int AyPrev { get; set; }
+            public int OrtakAy { get; set; }
+            public bool AylarEsit { get; set; }
+            public decimal AvgThis { get; set; }
+            public decimal AvgPrev { get; set; }
+            public decimal OtoArtis { get; set; }
+            public decimal MevcutAidat { get; set; }
+            public string MevcutAidatDonem { get; set; }
+            public string MevcutAidatKaynak { get; set; }
+        }
+
         public ActionResult AidatHesaplama(int? yil, bool demirbasDahil = false)
         {
             if (Request.Cookies["KullaniciBilgileri"] == null)
@@ -5241,182 +5230,190 @@ namespace ApartmanAidatTakip.Controllers
 
             HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
             int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
-
-            // Seçilebilir yıllar: giderlerin geçtiği yıllar + içinde bulunduğumuz yıl
-            var giderYillari = db.Giders.AsNoTracking()
-                .Where(x => x.BinaID == BinaID && x.Durum == "A" && x.GiderTarih != null)
-                .Select(x => x.GiderTarih.Value.Year)
-                .Distinct()
-                .ToList();
-            if (!giderYillari.Contains(DateTime.Now.Year))
-                giderYillari.Add(DateTime.Now.Year);
-            giderYillari = giderYillari.OrderByDescending(x => x).ToList();
-
             int seciliYil = yil ?? DateTime.Now.Year;
 
-            ViewBag.Yillar = giderYillari;
-            ViewBag.Yil = seciliYil;
-            ViewBag.DemirbasDahil = demirbasDahil;
-
-            // Aktif daire sayısı (daire başına bölmek için)
-            int daireSayisi = db.Dairelers.AsNoTracking().Count(x => x.BinaID == BinaID);
-            ViewBag.DaireSayisi = daireSayisi;
-
-            // Kıyasta adil olmak için: içinde bulunduğumuz yıl kısmi ise geçen ay sayısı,
-            // tam geçmiş yıllar için 12 ay.
-            int aySayisi = (seciliYil == DateTime.Now.Year) ? DateTime.Now.Month : 12;
-            ViewBag.AySayisi = aySayisi;
-
-            // --- Seçili yılın giderleri, türe göre gruplanmış ---
-            var giderler = (from g in db.Giders.AsNoTracking()
-                            join t in db.GiderTurus on g.GiderTuruID equals t.GiderTuruID
-                            where g.BinaID == BinaID && g.Durum == "A" && g.GiderTarih.Value.Year == seciliYil
-                            select new { t.GiderTuruID, t.GiderTuruAdi, g.GiderTutar }).ToList();
-
-            var gruplar = giderler
-                .GroupBy(x => new { x.GiderTuruID, x.GiderTuruAdi })
-                .Select(x => new Models.AidatHesaplamaGrup
-                {
-                    Ad = x.Key.GiderTuruAdi,
-                    Tutar = x.Sum(y => y.GiderTutar ?? 0),
-                    // Demirbaş gideri aidata girmez: yerleşik tür (ID 6) veya adı "demirbaş" olan türler
-                    Demirbas = x.Key.GiderTuruID == 6 || DemirbasMi(x.Key.GiderTuruAdi)
-                })
-                .OrderByDescending(x => x.Tutar)
-                .ToList();
-
-            ViewBag.Gruplar = gruplar;
-
-            decimal demirbasGider = gruplar.Where(x => x.Demirbas).Sum(x => x.Tutar);
-            decimal aidatGider = gruplar.Where(x => !x.Demirbas).Sum(x => x.Tutar);
-            decimal toplamGider = demirbasGider + aidatGider;
-
-            ViewBag.DemirbasGider = demirbasGider;
-            ViewBag.AidatGider = aidatGider;
-            ViewBag.ToplamGider = toplamGider;
-
-            // --- Toplanan gelir (seçili yıl) ---
-            decimal toplananAidat, toplananDemirbas;
-            AidatGelirHesapla(BinaID, seciliYil, out toplananAidat, out toplananDemirbas);
-            ViewBag.ToplananAidat = toplananAidat;
-            ViewBag.ToplananDemirbas = toplananDemirbas;
-
-            // --- Geçmiş yıl kıyası ---
-            int oncekiYil = seciliYil - 1;
-            var oncekiGiderler = (from g in db.Giders.AsNoTracking()
-                                  join t in db.GiderTurus on g.GiderTuruID equals t.GiderTuruID
-                                  where g.BinaID == BinaID && g.Durum == "A" && g.GiderTarih.Value.Year == oncekiYil
-                                  select new { t.GiderTuruID, t.GiderTuruAdi, g.GiderTutar }).ToList();
-
-            System.Func<int, string, bool> oncekiDemirbasMi = (id, ad) => id == 6 || DemirbasMi(ad);
-            decimal oncekiDemirbasGider = oncekiGiderler.Where(x => oncekiDemirbasMi(x.GiderTuruID, x.GiderTuruAdi)).Sum(x => x.GiderTutar ?? 0);
-            decimal oncekiAidatGider = oncekiGiderler.Where(x => !oncekiDemirbasMi(x.GiderTuruID, x.GiderTuruAdi)).Sum(x => x.GiderTutar ?? 0);
-            decimal oncekiToplamGider = oncekiDemirbasGider + oncekiAidatGider;
-
-            decimal oncekiToplananAidat, oncekiToplananDemirbas;
-            AidatGelirHesapla(BinaID, oncekiYil, out oncekiToplananAidat, out oncekiToplananDemirbas);
-
-            ViewBag.OncekiYil = oncekiYil;
-            ViewBag.OncekiAidatGider = oncekiAidatGider;
-            ViewBag.OncekiToplamGider = oncekiToplamGider;
-            ViewBag.OncekiToplananAidat = oncekiToplananAidat;
-            ViewBag.OncekiVarMi = oncekiGiderler.Any() || oncekiToplananAidat > 0;
-
-            // --- Ay bazında kırılım (işletme gideri = demirbaş hariç) ---
-            // Hangi tür ID'leri demirbaş sayılır (ID 6 veya adı "demirbaş")
-            var turler = db.GiderTurus.AsNoTracking()
-                .Select(x => new { x.GiderTuruID, x.GiderTuruAdi }).ToList();
-            var demirbasIdSet = new System.Collections.Generic.HashSet<int>(
-                turler.Where(t => t.GiderTuruID == 6 || DemirbasMi(t.GiderTuruAdi)).Select(t => t.GiderTuruID));
-
-            var ayliklar = db.Giders.AsNoTracking()
-                .Where(x => x.BinaID == BinaID && x.Durum == "A" && x.GiderTarih != null
-                    && (x.GiderTarih.Value.Year == seciliYil || x.GiderTarih.Value.Year == oncekiYil))
-                .Select(x => new { Yil = x.GiderTarih.Value.Year, Ay = x.GiderTarih.Value.Month, x.GiderTuruID, x.GiderTutar })
-                .ToList();
-
-            decimal[] aylikThis = new decimal[13]; // 1..12 kullanılır
-            decimal[] aylikPrev = new decimal[13];
-            foreach (var x in ayliklar)
+            var c = BinaCacheHelper.GetOrCompute(db, BinaID, string.Format("AidatHesaplama_{0}_{1}", BinaID, seciliYil), () =>
             {
-                if (x.Ay < 1 || x.Ay > 12) continue;
-                if (demirbasIdSet.Contains(x.GiderTuruID ?? 0)) continue; // demirbaş hariç
-                decimal tut = x.GiderTutar ?? 0;
-                if (x.Yil == seciliYil) aylikThis[x.Ay] += tut;
-                else aylikPrev[x.Ay] += tut;
-            }
+                // Seçilebilir yıllar: giderlerin geçtiği yıllar + içinde bulunduğumuz yıl
+                var giderYillari = db.Giders.AsNoTracking()
+                    .Where(x => x.BinaID == BinaID && x.Durum == "A" && x.GiderTarih != null)
+                    .Select(x => x.GiderTarih.Value.Year)
+                    .Distinct()
+                    .ToList();
+                if (!giderYillari.Contains(DateTime.Now.Year))
+                    giderYillari.Add(DateTime.Now.Year);
+                giderYillari = giderYillari.OrderByDescending(x => x).ToList();
 
-            // Aktif ay sayısı = o yıl içinde herhangi bir gideri olan aylar
-            int ayThis = ayliklar.Where(x => x.Yil == seciliYil).Select(x => x.Ay).Distinct().Count();
-            int ayPrev = ayliklar.Where(x => x.Yil == oncekiYil).Select(x => x.Ay).Distinct().Count();
+                int daireSayisi = db.Dairelers.AsNoTracking().Count(x => x.BinaID == BinaID);
+                int aySayisi = (seciliYil == DateTime.Now.Year) ? DateTime.Now.Month : 12;
 
-            // Aylık ortalama işletme gideri (adil kıyas tabanı)
-            decimal avgThis = ayThis > 0 ? aidatGider / ayThis : 0;
-            decimal avgPrev = ayPrev > 0 ? oncekiAidatGider / ayPrev : 0;
+                var giderler = (from g in db.Giders.AsNoTracking()
+                                join t in db.GiderTurus on g.GiderTuruID equals t.GiderTuruID
+                                where g.BinaID == BinaID && g.Durum == "A" && g.GiderTarih.Value.Year == seciliYil
+                                select new { t.GiderTuruID, t.GiderTuruAdi, g.GiderTutar }).ToList();
 
-            ViewBag.AylikThis = aylikThis;
-            ViewBag.AylikPrev = aylikPrev;
-            ViewBag.AyThis = ayThis;
-            ViewBag.AyPrev = ayPrev;
-            ViewBag.OrtakAy = Math.Min(ayThis, ayPrev);
-            ViewBag.AylarEsit = (ayThis == ayPrev);
-            ViewBag.AvgThis = avgThis;
-            ViewBag.AvgPrev = avgPrev;
-
-            // Otomatik artış oranı: aylık ortalama üzerinden (eksik ay kıyası bozmaz)
-            decimal otoArtis = 0;
-            if (avgPrev > 0)
-                otoArtis = Math.Round(((avgThis - avgPrev) / avgPrev) * 100, 1);
-            ViewBag.OtoArtis = otoArtis;
-
-            // --- Mevcut aidat (zam bunun üzerine yapılır) ---
-            // Toplanan gelir herkes düzenli ödemediği için güvenilmez; belirlenen aidatı
-            // referans alırız: en son açılan dönemin Aidat kayıtlarında EN SIK tekrar
-            // eden tutar (mod). DonemEkle'deki öneri mantığının aynısı (ödenen+ödenmeyen).
-            // Öncelik: Aidat Tanımlama (AidatTanim) tablosunda içinde bulunulan aya kadar
-            // tanımlanmış EN SON ayın tutarı. Tanım yoksa eski mod mantığına düşülür.
-            decimal mevcutAidat = 0;
-            string mevcutAidatDonem = "";
-            string mevcutAidatKaynak = "";
-            // Seçili yıl içinde aranır: bu yıl ise içinde bulunulan aya kadar, diğer yıllarda yılın son tanımlı ayı.
-            int sonAy = (seciliYil == DateTime.Now.Year) ? DateTime.Now.Month : 12;
-            var sonTanim = db.AidatTanims.AsNoTracking()
-                .Where(x => x.BinaID == BinaID && x.AidatYil == seciliYil && x.AidatAy <= sonAy)
-                .OrderByDescending(x => x.AidatAy)
-                .FirstOrDefault();
-            var sonDonem = sonTanim != null ? null : db.Kasas.AsNoTracking()
-                .Where(x => x.BinaID == BinaID && x.KasaYil == seciliYil)
-                .OrderByDescending(x => x.AyKodu)
-                .FirstOrDefault();
-            if (sonTanim != null)
-            {
-                mevcutAidat = sonTanim.Tutar;
-                mevcutAidatDonem = new DateTime(sonTanim.AidatYil, sonTanim.AidatAy, 1).ToString("MMMM", new System.Globalization.CultureInfo("tr-TR")) + " " + sonTanim.AidatYil;
-                mevcutAidatKaynak = "tanim";
-            }
-            else if (sonDonem != null)
-            {
-                var sonAyAidatlari = db.Aidats.AsNoTracking()
-                    .Where(x => x.BinaID == BinaID && (x.Durum == "A" || x.Durum == "P")
-                                && x.AidatAy == sonDonem.KasaAy && x.AidatYil == sonDonem.KasaYil
-                                && x.AidatTutar != null)
-                    .Select(x => x.AidatTutar)
+                var gruplar = giderler
+                    .GroupBy(x => new { x.GiderTuruID, x.GiderTuruAdi })
+                    .Select(x => new Models.AidatHesaplamaGrup
+                    {
+                        Ad = x.Key.GiderTuruAdi,
+                        Tutar = x.Sum(y => y.GiderTutar ?? 0),
+                        Demirbas = x.Key.GiderTuruID == 6 || DemirbasMi(x.Key.GiderTuruAdi)
+                    })
+                    .OrderByDescending(x => x.Tutar)
                     .ToList();
 
-                if (sonAyAidatlari.Count > 0)
+                decimal demirbasGider = gruplar.Where(x => x.Demirbas).Sum(x => x.Tutar);
+                decimal aidatGider = gruplar.Where(x => !x.Demirbas).Sum(x => x.Tutar);
+                decimal toplamGider = demirbasGider + aidatGider;
+
+                decimal toplananAidat, toplananDemirbas;
+                AidatGelirHesapla(BinaID, seciliYil, out toplananAidat, out toplananDemirbas);
+
+                int oncekiYil = seciliYil - 1;
+                var oncekiGiderler = (from g in db.Giders.AsNoTracking()
+                                      join t in db.GiderTurus on g.GiderTuruID equals t.GiderTuruID
+                                      where g.BinaID == BinaID && g.Durum == "A" && g.GiderTarih.Value.Year == oncekiYil
+                                      select new { t.GiderTuruID, t.GiderTuruAdi, g.GiderTutar }).ToList();
+
+                System.Func<int, string, bool> oncekiDemirbasMi = (id, ad) => id == 6 || DemirbasMi(ad);
+                decimal oncekiDemirbasGider = oncekiGiderler.Where(x => oncekiDemirbasMi(x.GiderTuruID, x.GiderTuruAdi)).Sum(x => x.GiderTutar ?? 0);
+                decimal oncekiAidatGider = oncekiGiderler.Where(x => !oncekiDemirbasMi(x.GiderTuruID, x.GiderTuruAdi)).Sum(x => x.GiderTutar ?? 0);
+                decimal oncekiToplamGider = oncekiDemirbasGider + oncekiAidatGider;
+
+                decimal oncekiToplananAidat, oncekiToplananDemirbas;
+                AidatGelirHesapla(BinaID, oncekiYil, out oncekiToplananAidat, out oncekiToplananDemirbas);
+
+                var turler = db.GiderTurus.AsNoTracking()
+                    .Select(x => new { x.GiderTuruID, x.GiderTuruAdi }).ToList();
+                var demirbasIdSet = new System.Collections.Generic.HashSet<int>(
+                    turler.Where(t => t.GiderTuruID == 6 || DemirbasMi(t.GiderTuruAdi)).Select(t => t.GiderTuruID));
+
+                var ayliklar = db.Giders.AsNoTracking()
+                    .Where(x => x.BinaID == BinaID && x.Durum == "A" && x.GiderTarih != null
+                        && (x.GiderTarih.Value.Year == seciliYil || x.GiderTarih.Value.Year == oncekiYil))
+                    .Select(x => new { Yil = x.GiderTarih.Value.Year, Ay = x.GiderTarih.Value.Month, x.GiderTuruID, x.GiderTutar })
+                    .ToList();
+
+                decimal[] aylikThis = new decimal[13];
+                decimal[] aylikPrev = new decimal[13];
+                foreach (var x in ayliklar)
                 {
-                    mevcutAidat = sonAyAidatlari
-                        .GroupBy(x => x)
-                        .OrderByDescending(g => g.Count())
-                        .ThenByDescending(g => g.Key)
-                        .First().Key.Value;
-                    mevcutAidatDonem = sonDonem.KasaAy + " " + sonDonem.KasaYil;
-                    mevcutAidatKaynak = "mod";
+                    if (x.Ay < 1 || x.Ay > 12) continue;
+                    if (demirbasIdSet.Contains(x.GiderTuruID ?? 0)) continue;
+                    decimal tut = x.GiderTutar ?? 0;
+                    if (x.Yil == seciliYil) aylikThis[x.Ay] += tut;
+                    else aylikPrev[x.Ay] += tut;
                 }
-            }
-            ViewBag.MevcutAidat = mevcutAidat;
-            ViewBag.MevcutAidatDonem = mevcutAidatDonem;
-            ViewBag.MevcutAidatKaynak = mevcutAidatKaynak;
+
+                int ayThis = ayliklar.Where(x => x.Yil == seciliYil).Select(x => x.Ay).Distinct().Count();
+                int ayPrev = ayliklar.Where(x => x.Yil == oncekiYil).Select(x => x.Ay).Distinct().Count();
+
+                decimal avgThis = ayThis > 0 ? aidatGider / ayThis : 0;
+                decimal avgPrev = ayPrev > 0 ? oncekiAidatGider / ayPrev : 0;
+
+                decimal otoArtis = 0;
+                if (avgPrev > 0)
+                    otoArtis = Math.Round(((avgThis - avgPrev) / avgPrev) * 100, 1);
+
+                decimal mevcutAidat = 0;
+                string mevcutAidatDonem = "";
+                string mevcutAidatKaynak = "";
+                int sonAy = (seciliYil == DateTime.Now.Year) ? DateTime.Now.Month : 12;
+                var sonTanim = db.AidatTanims.AsNoTracking()
+                    .Where(x => x.BinaID == BinaID && x.AidatYil == seciliYil && x.AidatAy <= sonAy)
+                    .OrderByDescending(x => x.AidatAy)
+                    .FirstOrDefault();
+                var sonDonem = sonTanim != null ? null : db.Kasas.AsNoTracking()
+                    .Where(x => x.BinaID == BinaID && x.KasaYil == seciliYil)
+                    .OrderByDescending(x => x.AyKodu)
+                    .FirstOrDefault();
+                if (sonTanim != null)
+                {
+                    mevcutAidat = sonTanim.Tutar;
+                    mevcutAidatDonem = new DateTime(sonTanim.AidatYil, sonTanim.AidatAy, 1).ToString("MMMM", new System.Globalization.CultureInfo("tr-TR")) + " " + sonTanim.AidatYil;
+                    mevcutAidatKaynak = "tanim";
+                }
+                else if (sonDonem != null)
+                {
+                    var sonAyAidatlari = db.Aidats.AsNoTracking()
+                        .Where(x => x.BinaID == BinaID && (x.Durum == "A" || x.Durum == "P")
+                                    && x.AidatAy == sonDonem.KasaAy && x.AidatYil == sonDonem.KasaYil
+                                    && x.AidatTutar != null)
+                        .Select(x => x.AidatTutar)
+                        .ToList();
+
+                    if (sonAyAidatlari.Count > 0)
+                    {
+                        mevcutAidat = sonAyAidatlari
+                            .GroupBy(x => x)
+                            .OrderByDescending(g => g.Count())
+                            .ThenByDescending(g => g.Key)
+                            .First().Key.Value;
+                        mevcutAidatDonem = sonDonem.KasaAy + " " + sonDonem.KasaYil;
+                        mevcutAidatKaynak = "mod";
+                    }
+                }
+
+                return new AidatHesaplamaCacheDto
+                {
+                    Yillar = giderYillari,
+                    DaireSayisi = daireSayisi,
+                    AySayisi = aySayisi,
+                    Gruplar = gruplar,
+                    DemirbasGider = demirbasGider,
+                    AidatGider = aidatGider,
+                    ToplamGider = toplamGider,
+                    ToplananAidat = toplananAidat,
+                    ToplananDemirbas = toplananDemirbas,
+                    OncekiYil = oncekiYil,
+                    OncekiAidatGider = oncekiAidatGider,
+                    OncekiToplamGider = oncekiToplamGider,
+                    OncekiToplananAidat = oncekiToplananAidat,
+                    OncekiVarMi = oncekiGiderler.Any() || oncekiToplananAidat > 0,
+                    AylikThis = aylikThis,
+                    AylikPrev = aylikPrev,
+                    AyThis = ayThis,
+                    AyPrev = ayPrev,
+                    OrtakAy = Math.Min(ayThis, ayPrev),
+                    AylarEsit = (ayThis == ayPrev),
+                    AvgThis = avgThis,
+                    AvgPrev = avgPrev,
+                    OtoArtis = otoArtis,
+                    MevcutAidat = mevcutAidat,
+                    MevcutAidatDonem = mevcutAidatDonem,
+                    MevcutAidatKaynak = mevcutAidatKaynak
+                };
+            });
+
+            ViewBag.Yillar = c.Yillar;
+            ViewBag.Yil = seciliYil;
+            ViewBag.DemirbasDahil = demirbasDahil;
+            ViewBag.DaireSayisi = c.DaireSayisi;
+            ViewBag.AySayisi = c.AySayisi;
+            ViewBag.Gruplar = c.Gruplar;
+            ViewBag.DemirbasGider = c.DemirbasGider;
+            ViewBag.AidatGider = c.AidatGider;
+            ViewBag.ToplamGider = c.ToplamGider;
+            ViewBag.ToplananAidat = c.ToplananAidat;
+            ViewBag.ToplananDemirbas = c.ToplananDemirbas;
+            ViewBag.OncekiYil = c.OncekiYil;
+            ViewBag.OncekiAidatGider = c.OncekiAidatGider;
+            ViewBag.OncekiToplamGider = c.OncekiToplamGider;
+            ViewBag.OncekiToplananAidat = c.OncekiToplananAidat;
+            ViewBag.OncekiVarMi = c.OncekiVarMi;
+            ViewBag.AylikThis = c.AylikThis;
+            ViewBag.AylikPrev = c.AylikPrev;
+            ViewBag.AyThis = c.AyThis;
+            ViewBag.AyPrev = c.AyPrev;
+            ViewBag.OrtakAy = c.OrtakAy;
+            ViewBag.AylarEsit = c.AylarEsit;
+            ViewBag.AvgThis = c.AvgThis;
+            ViewBag.AvgPrev = c.AvgPrev;
+            ViewBag.OtoArtis = c.OtoArtis;
+            ViewBag.MevcutAidat = c.MevcutAidat;
+            ViewBag.MevcutAidatDonem = c.MevcutAidatDonem;
+            ViewBag.MevcutAidatKaynak = c.MevcutAidatKaynak;
 
             return View();
         }

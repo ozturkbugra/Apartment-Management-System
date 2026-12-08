@@ -1,4 +1,5 @@
-﻿using ApartmanAidatTakip.Models;
+﻿using ApartmanAidatTakip.Helpers;
+using ApartmanAidatTakip.Models;
 using ClosedXML.Excel;
 using DocumentFormat.OpenXml.Office2021.DocumentTasks;
 using iTextSharp.text;
@@ -1409,7 +1410,8 @@ namespace ApartmanAidatTakip.Controllers
             Sabit();
             HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
             int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
-            ViewBag.Bakiyeler = db.Kasas.Where(x=> x.BinaID == BinaID).OrderByDescending(x => x.KasaID).ToList();
+            ViewBag.Bakiyeler = BinaCacheHelper.GetOrCompute(db, BinaID, "DevirBakiyeleri_" + BinaID, () =>
+                db.Kasas.AsNoTracking().Where(x => x.BinaID == BinaID).OrderByDescending(x => x.KasaID).ToList());
             return View();
         }
         public ActionResult TureGoreGelirGiderTarihBazli(DateTime? ilk, DateTime? son, string raporturu)
@@ -1767,6 +1769,15 @@ namespace ApartmanAidatTakip.Controllers
         }
 
 
+        private class YillikGiderCacheDto
+        {
+            public List<int> Yillar { get; set; }
+            public int SeciliYil { get; set; }
+            public List<GiderView> Giderler { get; set; }
+            public List<GiderTuru> GiderTurleri { get; set; }
+            public decimal ToplamGider { get; set; }
+        }
+
         public ActionResult YillikTureGoreGiderler(int? Yil)
         {
             if (Request.Cookies["KullaniciBilgileri"] == null)
@@ -1777,24 +1788,37 @@ namespace ApartmanAidatTakip.Controllers
             Sabit();
             HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
             int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
-            
-            var yillar = RaporYillariGetir(BinaID);
-            ViewBag.Yillar = yillar;
-            int seciliYil = Yil ?? (yillar.Contains(DateTime.Now.Year) ? DateTime.Now.Year : yillar.FirstOrDefault());
-            ViewBag.Yil = seciliYil;
-            
-            var giderler = db.GiderViews
-                .Where(x => x.BinaID == BinaID && x.GiderTarih.Value.Year == seciliYil && x.Durum == "A")
-                .OrderBy(x => x.GiderTuruID)
-                .ThenBy(x => x.GiderTarih)
-                .ToList();
-            
-            var giderTurleri = db.GiderTurus.OrderBy(x => x.GiderTuruAdi).ToList();
-            
-            ViewBag.Giderler = giderler;
-            ViewBag.GiderTurleri = giderTurleri;
-            ViewBag.ToplamGider = giderler.Sum(x => x.GiderTutar) ?? 0;
-            
+
+            string key = string.Format("YillikGider_{0}_{1}", BinaID, Yil ?? 0);
+            var c = BinaCacheHelper.GetOrCompute(db, BinaID, key, () =>
+            {
+                var yillar = RaporYillariGetir(BinaID);
+                int seciliYil = Yil ?? (yillar.Contains(DateTime.Now.Year) ? DateTime.Now.Year : yillar.FirstOrDefault());
+
+                var giderler = db.GiderViews.AsNoTracking()
+                    .Where(x => x.BinaID == BinaID && x.GiderTarih.Value.Year == seciliYil && x.Durum == "A")
+                    .OrderBy(x => x.GiderTuruID)
+                    .ThenBy(x => x.GiderTarih)
+                    .ToList();
+
+                var giderTurleri = db.GiderTurus.AsNoTracking().OrderBy(x => x.GiderTuruAdi).ToList();
+
+                return new YillikGiderCacheDto
+                {
+                    Yillar = yillar,
+                    SeciliYil = seciliYil,
+                    Giderler = giderler,
+                    GiderTurleri = giderTurleri,
+                    ToplamGider = giderler.Sum(x => x.GiderTutar) ?? 0
+                };
+            });
+
+            ViewBag.Yillar = c.Yillar;
+            ViewBag.Yil = c.SeciliYil;
+            ViewBag.Giderler = c.Giderler;
+            ViewBag.GiderTurleri = c.GiderTurleri;
+            ViewBag.ToplamGider = c.ToplamGider;
+
             return View();
         }
 
@@ -2189,6 +2213,17 @@ namespace ApartmanAidatTakip.Controllers
             return sirali;
         }
 
+        private class EnSadikCacheDto
+        {
+            public List<int> Yillar { get; set; }
+            public int SeciliYil { get; set; }
+            public List<SadikOdeyenListe> Liste { get; set; }
+            public int ToplamDaire { get; set; }
+            public int TamOdeyenSayisi { get; set; }
+            public double OrtalamaPuan { get; set; }
+            public double EnYuksekPuan { get; set; }
+        }
+
         public ActionResult EnSadikOdeyenler(int? Yil)
         {
             if (Request.Cookies["KullaniciBilgileri"] == null)
@@ -2200,19 +2235,34 @@ namespace ApartmanAidatTakip.Controllers
             HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
             int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
 
-            var yillar = RaporYillariGetir(BinaID);
-            ViewBag.Yillar = yillar;
-            int seciliYil = Yil ?? (yillar.Contains(DateTime.Now.Year) ? DateTime.Now.Year : yillar.FirstOrDefault());
-            ViewBag.Yil = seciliYil;
+            string key = string.Format("EnSadik_{0}_{1}", BinaID, Yil ?? 0);
+            var c = BinaCacheHelper.GetOrCompute(db, BinaID, key, () =>
+            {
+                var yillar = RaporYillariGetir(BinaID);
+                int seciliYil = Yil ?? (yillar.Contains(DateTime.Now.Year) ? DateTime.Now.Year : yillar.FirstOrDefault());
 
-            var liste = SadikOdeyenleriHesapla(BinaID, seciliYil);
-            var katilanlar = liste.Where(x => x.YillikPesinMi || x.ToplamAidatSayisi > 0).ToList();
+                var liste = SadikOdeyenleriHesapla(BinaID, seciliYil);
+                var katilanlar = liste.Where(x => x.YillikPesinMi || x.ToplamAidatSayisi > 0).ToList();
 
-            ViewBag.Liste = liste;
-            ViewBag.ToplamDaire = katilanlar.Count;
-            ViewBag.TamOdeyenSayisi = katilanlar.Count(x => x.OdenmeyenSayisi == 0);
-            ViewBag.OrtalamaPuan = katilanlar.Any() ? Math.Round(katilanlar.Average(x => x.Puan), 1) : 0;
-            ViewBag.EnYuksekPuan = katilanlar.Any() ? katilanlar.Max(x => x.Puan) : 0;
+                return new EnSadikCacheDto
+                {
+                    Yillar = yillar,
+                    SeciliYil = seciliYil,
+                    Liste = liste,
+                    ToplamDaire = katilanlar.Count,
+                    TamOdeyenSayisi = katilanlar.Count(x => x.OdenmeyenSayisi == 0),
+                    OrtalamaPuan = katilanlar.Any() ? Math.Round(katilanlar.Average(x => x.Puan), 1) : 0,
+                    EnYuksekPuan = katilanlar.Any() ? katilanlar.Max(x => x.Puan) : 0
+                };
+            });
+
+            ViewBag.Yillar = c.Yillar;
+            ViewBag.Yil = c.SeciliYil;
+            ViewBag.Liste = c.Liste;
+            ViewBag.ToplamDaire = c.ToplamDaire;
+            ViewBag.TamOdeyenSayisi = c.TamOdeyenSayisi;
+            ViewBag.OrtalamaPuan = c.OrtalamaPuan;
+            ViewBag.EnYuksekPuan = c.EnYuksekPuan;
 
             return View();
         }
@@ -2561,22 +2611,23 @@ namespace ApartmanAidatTakip.Controllers
 
             HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
             int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
-
-            var yillar = RaporYillariGetir(BinaID);
             int buYil = DateTime.Now.Year;
-            if (!yillar.Contains(buYil)) yillar.Insert(0, buYil);
-
             int seciliYil = (yil.HasValue && yil.Value > 2000) ? yil.Value : buYil;
-            if (!yillar.Contains(seciliYil)) yillar.Add(seciliYil);
-            yillar = yillar.Distinct().OrderByDescending(x => x).ToList();
 
-            string[] ayAdlari = { "", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık" };
-
-            var vm = new FinansalRiskAnalizViewModel
+            var cachedVm = BinaCacheHelper.GetOrCompute(db, BinaID, string.Format("FinansalRisk_{0}_{1}", BinaID, seciliYil), () =>
             {
-                SeciliYil = seciliYil,
-                Yillar = yillar
-            };
+                var yillar = RaporYillariGetir(BinaID);
+                if (!yillar.Contains(buYil)) yillar.Insert(0, buYil);
+                if (!yillar.Contains(seciliYil)) yillar.Add(seciliYil);
+                yillar = yillar.Distinct().OrderByDescending(x => x).ToList();
+
+                string[] ayAdlari = { "", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık" };
+
+                var vm = new FinansalRiskAnalizViewModel
+                {
+                    SeciliYil = seciliYil,
+                    Yillar = yillar
+                };
 
             // 1. Gider Türleri ve Sabit Gider Şablonları
             var giderTurleri = db.GiderTurus.AsNoTracking()
@@ -3027,7 +3078,10 @@ namespace ApartmanAidatTakip.Controllers
                 vm.RiskOzetMesaji = "Mevcut gerçekleşen gelir aylık gider yükünü karşılamakta zorlanıyor. Kasa erimesi veya aidat yetersizliği riski var.";
             }
 
-            return View(vm);
+                return vm;
+            });
+
+            return View(cachedVm);
         }
     }
 }
