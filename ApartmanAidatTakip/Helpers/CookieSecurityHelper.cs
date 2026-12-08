@@ -1,17 +1,41 @@
 using System;
+using System.Configuration;
+using System.Security.Cryptography;
 using System.Text;
 using System.Web;
-using System.Web.Security;
 
 namespace ApartmanAidatTakip.Helpers
 {
     /// <summary>
     /// KullaniciBilgileri çerezinin tarayıcı tarafında değiştirilmesini (BinaID / KullaniciID manipülasyonu)
-    /// engellemek için MachineKey tabanlı imzalama/doğrulama sağlar.
+    /// engellemek için sabit sunucu anahtarlı HMAC-SHA256 imzalama/doğrulama sağlar.
+    /// (AppPool/IIS yeniden başlatmalarında ve derlemelerde çerezi bozmaz.)
     /// </summary>
     public static class CookieSecurityHelper
     {
-        private const string Purpose = "ApartmanAidatTakip.KullaniciBilgileri.v1";
+        private const string FallbackSecret = "AptAidatTakip#2026!MultiBina$CookieHmacKey_v1";
+
+        private static byte[] GetKeyBytes()
+        {
+            string secret = ConfigurationManager.AppSettings["CookieSecret"];
+            if (string.IsNullOrWhiteSpace(secret))
+            {
+                secret = FallbackSecret;
+            }
+            return Encoding.UTF8.GetBytes(secret);
+        }
+
+        private static string ComputeHmac(string payload)
+        {
+            using (var hmac = new HMACSHA256(GetKeyBytes()))
+            {
+                byte[] hash = hmac.ComputeHash(Encoding.UTF8.GetBytes(payload));
+                return Convert.ToBase64String(hash)
+                    .Replace('+', '-')
+                    .Replace('/', '_')
+                    .TrimEnd('=');
+            }
+        }
 
         public static string ImzaOlustur(string kullaniciId, string binaId, string kullaniciAdi, string parolaHash)
         {
@@ -21,9 +45,7 @@ namespace ApartmanAidatTakip.Helpers
                 kullaniciAdi ?? "",
                 parolaHash ?? "");
 
-            byte[] bytes = Encoding.UTF8.GetBytes(payload);
-            byte[] protectedBytes = MachineKey.Protect(bytes, Purpose);
-            return Convert.ToBase64String(protectedBytes);
+            return ComputeHmac(payload);
         }
 
         public static bool ImzaDogrula(HttpCookie cookie)
@@ -35,23 +57,30 @@ namespace ApartmanAidatTakip.Helpers
 
             try
             {
-                byte[] protectedBytes = Convert.FromBase64String(sig);
-                byte[] unprotectedBytes = MachineKey.Unprotect(protectedBytes, Purpose);
-                if (unprotectedBytes == null) return false;
-
                 string expectedPayload = string.Join("|",
                     cookie.Values["KullaniciID"] ?? "",
                     cookie.Values["BinaID"] ?? "",
                     HttpUtility.UrlDecode(cookie.Values["KullaniciAdi"]) ?? "",
                     HttpUtility.UrlDecode(cookie.Values["Parola"]) ?? "");
 
-                string actualPayload = Encoding.UTF8.GetString(unprotectedBytes);
-                return string.Equals(actualPayload, expectedPayload, StringComparison.Ordinal);
+                string expectedSig = ComputeHmac(expectedPayload);
+                return SabitZamanliEsitMi(sig, expectedSig);
             }
             catch
             {
                 return false;
             }
+        }
+
+        private static bool SabitZamanliEsitMi(string a, string b)
+        {
+            if (a == null || b == null || a.Length != b.Length) return false;
+            int diff = 0;
+            for (int i = 0; i < a.Length; i++)
+            {
+                diff |= a[i] ^ b[i];
+            }
+            return diff == 0;
         }
     }
 }

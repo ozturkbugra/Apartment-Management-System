@@ -1,6 +1,10 @@
 ﻿@{
     bool dukkanSayfasi = string.Equals(ViewBag.Tip as string, "dukkan", StringComparison.OrdinalIgnoreCase);
-    ViewBag.Title = dukkanSayfasi ? "Dükkan Borçlandır" : "Toplu Geçmişe Dönük Borçlandır";
+    string activeTab = string.Equals(ViewBag.ActiveTab as string, "gecikme", StringComparison.OrdinalIgnoreCase) ? "gecikme" : "borclandir";
+    var odenmeyenList = ViewBag.OdenmeyenAidatlar as List<ApartmanAidatTakip.Controllers.OdenmeyenAidatSatir> ?? new List<ApartmanAidatTakip.Controllers.OdenmeyenAidatSatir>();
+    int zamsizSayisi = odenmeyenList.Count(x => !x.ZamliMi);
+    int zamliSayisi = odenmeyenList.Count(x => x.ZamliMi);
+    ViewBag.Title = dukkanSayfasi ? "Dükkan Borçlandır" : "Daire Borçlandır";
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
 
@@ -214,6 +218,64 @@
         color: var(--dm-text) !important;
     }
 
+    .borclandir-tabs {
+        gap: 10px;
+        margin-bottom: 22px;
+        border-bottom: none;
+    }
+
+        .borclandir-tabs .nav-link {
+            border-radius: 12px;
+            padding: 11px 22px;
+            font-weight: 600;
+            color: #475569;
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.03);
+            transition: all .2s ease;
+        }
+
+            .borclandir-tabs .nav-link.active {
+                background: var(--primary-grad);
+                color: #fff;
+                border-color: transparent;
+                box-shadow: 0 8px 18px rgba(79,70,229,0.22);
+            }
+
+            .borclandir-tabs .nav-link#gecikme-tab.active {
+                background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%);
+                box-shadow: 0 8px 18px rgba(217,119,6,0.24);
+            }
+
+    .btn-submit-warning {
+        background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%);
+        color: #fff;
+        border: none;
+        padding: 10px 22px;
+        border-radius: 10px;
+        font-weight: 600;
+        white-space: nowrap;
+        box-shadow: 0 6px 16px rgba(217,119,6,0.22);
+    }
+
+        .btn-submit-warning:hover {
+            color: #fff;
+            opacity: .94;
+        }
+
+    .zam-filter-btn {
+        border-radius: 10px;
+        font-weight: 600;
+        font-size: 0.85rem;
+        padding: 7px 14px;
+    }
+
+    html.dark-mode .borclandir-tabs .nav-link:not(.active) {
+        background: var(--dm-surface) !important;
+        border-color: var(--dm-border) !important;
+        color: var(--dm-text) !important;
+    }
+
     html.dark-mode .input-group-text {
         background: var(--dm-surface) !important;
         border-color: var(--dm-border) !important;
@@ -231,17 +293,33 @@
             }
             else
             {
-                <i class="bi bi-calendar2-range text-primary me-2"></i><text>Toplu Geçmişe Dönük Borçlandır</text>
+                <i class="bi bi-cash-stack text-primary me-2"></i><text>Daire Borçlandır</text>
             }
         </h3>
         <span class="text-muted small">
             @(dukkanSayfasi
-                ? "Seçili dükkanlara tek seferde ayrı tutar ve türlerde seri borç yazın (isteğe bağlı bazılarının işaretini kaldırabilirsiniz)."
-                : "Seçtiğiniz ay/yıl için birden fazla daireyi tek seferde, her dairenin tutarını ayrı ayrı girerek borçlandırın.")
+                ? "Seçili dükkanlara tek seferde ayrı tutar ve türlerde borç yazın veya ödenmeyen aidatlara gecikme zammı uygulayın."
+                : "Seçtiğiniz ay/yıl için daireleri toplu borçlandırın veya ödenmeyen aidatlara gecikme zammı uygulayın.")
         </span>
     </div>
 
-    <form id="topluForm" action="/AnaSayfa/TopluGecmisBorclandir" method="post">
+    <ul class="nav nav-pills borclandir-tabs" id="borclandirTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(activeTab == "borclandir" ? "active" : "")" id="borclandir-tab" data-bs-toggle="tab" data-bs-target="#tab-borclandir" type="button" role="tab">
+                <i class="bi bi-cash-stack me-2"></i>@(dukkanSayfasi ? "Dükkan Borçlandır" : "Daire Borçlandır")
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link @(activeTab == "gecikme" ? "active" : "")" id="gecikme-tab" data-bs-toggle="tab" data-bs-target="#tab-gecikme" type="button" role="tab">
+                <i class="bi bi-graph-up-arrow me-2"></i>Gecikme Zammı
+                <span class="badge bg-dark bg-opacity-25 ms-1">@odenmeyenList.Count</span>
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content" id="borclandirTabContent">
+        <div class="tab-pane fade @(activeTab == "borclandir" ? "show active" : "")" id="tab-borclandir" role="tabpanel">
+            <form id="topluForm" action="/AnaSayfa/TopluGecmisBorclandir" method="post">
         <input type="hidden" name="tip" value="@(dukkanSayfasi ? "dukkan" : "")" />
 
         <!-- ÜST PANEL: Dönem + Toplu doldurma -->
@@ -375,6 +453,117 @@
         <!-- Sunucuya gidecek gizli alanlar JS ile doldurulur -->
         <div id="hiddenContainer"></div>
     </form>
+        </div>
+
+        <!-- GECİKME ZAMMI SEKMESİ -->
+        <div class="tab-pane fade @(activeTab == "gecikme" ? "show active" : "")" id="tab-gecikme" role="tabpanel">
+            <form id="gecikmeForm" action="/AnaSayfa/GecikmeZammı" method="post">
+                <input type="hidden" name="tip" value="@(dukkanSayfasi ? "dukkan" : "")" />
+
+                <div class="panel-card">
+                    <div class="row g-3 align-items-end">
+                        <div class="col-12">
+                            <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between">
+                                <div class="btn-group flex-wrap" role="group" aria-label="Zam Durumu Filtresi">
+                                    <button type="button" class="btn btn-primary zam-filter-btn active" data-zam-filter="all">
+                                        Tümü (@odenmeyenList.Count)
+                                    </button>
+                                    <button type="button" class="btn btn-outline-secondary zam-filter-btn" data-zam-filter="zamsiz">
+                                        Henüz Zam Yapılmamış (@zamsizSayisi)
+                                    </button>
+                                    <button type="button" class="btn btn-outline-warning text-dark zam-filter-btn" data-zam-filter="zamli">
+                                        Zamlı Olup Ödenmeyen (@zamliSayisi)
+                                    </button>
+                                </div>
+                                <span class="badge bg-primary fs-6 px-3 py-2" id="gecikmeSeciliBadge">Seçili: 0 aidat</span>
+                            </div>
+                        </div>
+
+                        <div class="col-md-5 col-12">
+                            <label class="form-label-custom">Ara (No / Ad Soyad / Dönem)</label>
+                            <input type="text" id="gecikmeArama" class="form-control" placeholder="Örn: 5, Ahmet, Ocak..." />
+                        </div>
+                        <div class="col-md-4 col-6">
+                            <label class="form-label-custom">Eklenecek Zam Tutarı</label>
+                            <div class="input-group">
+                                <span class="input-group-text">₺</span>
+                                <input type="text" name="tutar" id="gecikmeTutar" class="form-control fw-bold" placeholder="0" onkeydown="preventDotAndComma(event)" />
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-6">
+                            <button type="submit" class="btn-submit-warning w-100" id="gecikmeSubmitBtn">
+                                <i class="bi bi-lightning-fill me-1"></i> Seçilenlere Zam Uygula
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel-card p-0 overflow-hidden">
+                    <div class="table-responsive">
+                        <table class="daire-table">
+                            <thead>
+                                <tr>
+                                    <th style="width:50px;text-align:center;">
+                                        <input type="checkbox" class="big-check" id="gecikmeSelectAll" />
+                                    </th>
+                                    <th style="width:90px;">@(dukkanSayfasi ? "Dükkan" : "Daire")</th>
+                                    <th>Ad Soyad</th>
+                                    <th>Dönem</th>
+                                    <th style="width:140px;text-align:right;">Mevcut Tutar</th>
+                                    <th style="width:180px;text-align:center;">Zam Durumu</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @if (odenmeyenList.Count == 0)
+                                {
+                                    <tr>
+                                        <td colspan="6" class="text-center py-5 text-muted">
+                                            <i class="bi bi-check-circle text-success fs-3 d-block mb-2"></i>
+                                            Ödenmemiş geçmiş dönem aidat borcu bulunmamaktadır.
+                                        </td>
+                                    </tr>
+                                }
+                                else
+                                {
+                                    foreach (var item in odenmeyenList)
+                                    {
+                                        <tr class="gecikme-row"
+                                            data-zam="@(item.ZamliMi ? "zamli" : "zamsiz")"
+                                            data-tip="@(item.DukkanMi ? "dukkan" : "daire")"
+                                            data-search="@((item.DaireNo + " " + item.AdSoyad + " " + item.AidatAy + " " + item.AidatYil).ToLowerInvariant())">
+                                            <td style="text-align:center;">
+                                                <input type="checkbox" class="big-check gecikme-check" name="AidatIDler" value="@item.AidatID" />
+                                            </td>
+                                            <td><span class="daire-no-badge">@item.DaireNo</span></td>
+                                            <td>
+                                                @item.AdSoyad
+                                                @if (item.DukkanMi)
+                                                {
+                                                    <span class="badge bg-warning text-dark ms-1">Dükkan</span>
+                                                }
+                                            </td>
+                                            <td class="fw-semibold">@item.AidatAy @item.AidatYil</td>
+                                            <td style="text-align:right;" class="fw-bold">@item.AidatTutar.ToString("N2") ₺</td>
+                                            <td style="text-align:center;">
+                                                @if (item.ZamliMi)
+                                                {
+                                                    <span class="badge bg-warning text-dark"><i class="bi bi-exclamation-triangle me-1"></i>Zamlı (Ödenmedi)</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-secondary">Zam Yapılmamış</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
@@ -480,6 +669,103 @@
             }).then(function (result) {
                 if (result.isConfirmed) {
                     $('#submitBtn').prop('disabled', true).html('<i class="bi bi-hourglass-split me-2"></i> İşleniyor...');
+                    e.target.submit();
+                }
+            });
+        });
+
+        // ===== GECİKME ZAMMI SEKMESİ =====
+        var aktifZamFiltre = 'all';
+
+        function gecikmeSatirlariFiltrele() {
+            var tip = $('#gecikmeTipFilter').length ? ($('#gecikmeTipFilter').val() || 'all') : 'all';
+            var q = ($('#gecikmeArama').val() || '').toLowerCase().trim();
+
+            $('.gecikme-row').each(function () {
+                var $row = $(this);
+                var rowZam = $row.data('zam');
+                var rowTip = $row.data('tip');
+                var rowSearch = ($row.data('search') || '').toString();
+
+                var zamOk = (aktifZamFiltre === 'all' || rowZam === aktifZamFiltre);
+                var tipOk = (tip === 'all' || rowTip === tip);
+                var searchOk = (q === '' || rowSearch.indexOf(q) !== -1);
+
+                $row.toggle(zamOk && tipOk && searchOk);
+            });
+
+            gecikmeSecimGuncelle();
+        }
+
+        function gecikmeSecimGuncelle() {
+            var toplamSecili = $('.gecikme-check:checked').length;
+            $('#gecikmeSeciliBadge').text('Seçili: ' + toplamSecili + ' aidat');
+
+            var gorunur = $('.gecikme-row:visible .gecikme-check');
+            var gorunurSecili = $('.gecikme-row:visible .gecikme-check:checked');
+            $('#gecikmeSelectAll').prop('checked', gorunur.length > 0 && gorunur.length === gorunurSecili.length);
+        }
+
+        $('.zam-filter-btn').on('click', function () {
+            $('.zam-filter-btn').removeClass('active btn-primary').addClass('btn-outline-secondary');
+            $('.zam-filter-btn[data-zam-filter="zamli"]').removeClass('btn-outline-secondary').addClass('btn-outline-warning text-dark');
+
+            $(this).removeClass('btn-outline-secondary btn-outline-warning text-dark').addClass('active btn-primary');
+            aktifZamFiltre = $(this).data('zam-filter');
+            gecikmeSatirlariFiltrele();
+        });
+
+        $('#gecikmeTipFilter').on('change', gecikmeSatirlariFiltrele);
+        $('#gecikmeArama').on('input', gecikmeSatirlariFiltrele);
+
+        $('#gecikmeSelectAll').on('change', function () {
+            var state = this.checked;
+            $('.gecikme-row:visible .gecikme-check').prop('checked', state);
+            gecikmeSecimGuncelle();
+        });
+
+        var lastGecikmeIndex = null;
+        $(document).on('click', '.gecikme-check', function (e) {
+            var visibleChecks = Array.prototype.slice.call(document.querySelectorAll('.gecikme-row:not([style*="display: none"]) .gecikme-check'));
+            var idx = visibleChecks.indexOf(this);
+            if (e.shiftKey && lastGecikmeIndex !== null && idx !== -1) {
+                var lo = Math.min(lastGecikmeIndex, idx);
+                var hi = Math.max(lastGecikmeIndex, idx);
+                var state = this.checked;
+                for (var i = lo; i <= hi; i++) { visibleChecks[i].checked = state; }
+            }
+            lastGecikmeIndex = idx;
+            gecikmeSecimGuncelle();
+        });
+
+        $('#gecikmeForm').on('submit', function (e) {
+            e.preventDefault();
+
+            var seciliSayisi = $('.gecikme-check:checked').length;
+            var tutarRaw = ($('#gecikmeTutar').val() || '').replace(/[.,\s]/g, '');
+            var tutar = parseFloat(tutarRaw);
+
+            if (seciliSayisi === 0) {
+                Swal.fire({ icon: 'warning', title: 'Seçim Yapılmadı', text: 'Gecikme zammı uygulanacak en az bir aidat seçmelisiniz.', confirmButtonColor: '#d97706' });
+                return;
+            }
+            if (isNaN(tutar) || tutar <= 0) {
+                Swal.fire({ icon: 'warning', title: 'Tutar Girilmedi', text: 'Lütfen 0\'dan büyük bir gecikme zammı tutarı girin.', confirmButtonColor: '#d97706' });
+                return;
+            }
+
+            Swal.fire({
+                icon: 'question',
+                title: 'Gecikme Zammı Onayı',
+                html: 'Seçili <b>' + seciliSayisi + '</b> adet ödenmemiş aidata <b>' + tutar + ' ₺</b> gecikme zammı eklenecek. Onaylıyor musunuz?',
+                showCancelButton: true,
+                confirmButtonText: 'Evet, Uygula',
+                cancelButtonText: 'İptal',
+                confirmButtonColor: '#d97706',
+                cancelButtonColor: '#6c757d'
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    $('#gecikmeSubmitBtn').prop('disabled', true).html('<i class="bi bi-hourglass-split me-1"></i> Uygulanıyor...');
                     e.target.submit();
                 }
             });

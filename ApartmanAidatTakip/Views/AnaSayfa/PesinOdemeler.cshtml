@@ -4,6 +4,8 @@
     var ayAdlari = new[] { "", "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık" };
     int simdikiAy = DateTime.Now.Month;
     int simdikiYil = DateTime.Now.Year;
+    int minAktifYil = ViewBag.MinAktifYil != null ? (int)ViewBag.MinAktifYil : simdikiYil;
+    int minAktifAy = ViewBag.MinAktifAy != null ? (int)ViewBag.MinAktifAy : simdikiAy;
 }
 
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
@@ -747,16 +749,19 @@
                         }
                     </select>
 
-                    <label class="fw-bold small mb-2 mt-3 text-muted text-uppercase d-block">Peşin Ödenen Aylar (@simdikiYil)</label>
-                    <div class="ay-grid">
-                        @for (int a = simdikiAy; a <= 12; a++)
-                        {
-                            <div class="ay-check">
-                                <input type="checkbox" name="YilAylar" value="@simdikiYil-@a" id="ekle_ay_@(simdikiYil)_@a" />
-                                <label for="ekle_ay_@(simdikiYil)_@a">@ayAdlari[a]</label>
-                            </div>
-                        }
-                    </div>
+                    @if (minAktifYil == simdikiYil)
+                    {
+                        <label class="fw-bold small mb-2 mt-3 text-muted text-uppercase d-block">Peşin Ödenen Aylar (@simdikiYil)</label>
+                        <div class="ay-grid">
+                            @for (int a = minAktifAy; a <= 12; a++)
+                            {
+                                <div class="ay-check">
+                                    <input type="checkbox" name="YilAylar" value="@simdikiYil-@a" id="ekle_ay_@(simdikiYil)_@a" />
+                                    <label for="ekle_ay_@(simdikiYil)_@a">@ayAdlari[a]</label>
+                                </div>
+                            }
+                        </div>
+                    }
 
                     <label class="fw-bold small mb-2 mt-3 text-muted text-uppercase d-block">Peşin Ödenen Aylar (@(simdikiYil + 1))</label>
                     <div class="ay-grid">
@@ -892,7 +897,8 @@
     // ===== AYLIK PEŞİN ÖDEME =====
 
     var SIMDIKI_YIL = @simdikiYil;
-    var SIMDIKI_AY = @simdikiAy;
+    var MIN_AKTIF_YIL = @minAktifYil;
+    var MIN_AKTIF_AY = @minAktifAy;
 
     // Ay adları (uyarı metni için)
     var AY_ADLARI = ['', 'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
@@ -971,7 +977,7 @@
             var cb = el.querySelector('input[name="Aylar"]');
             cb.checked = false;
 
-            if (yil === SIMDIKI_YIL && ay < SIMDIKI_AY) {
+            if (yil < MIN_AKTIF_YIL || (yil === MIN_AKTIF_YIL && ay < MIN_AKTIF_AY)) {
                 el.style.display = 'none';
                 cb.disabled = true;
             } else {
