@@ -1,5 +1,6 @@
 ﻿@{
-    ViewBag.Title = "Daire Borçlandır";
+    bool dukkanSayfasi = string.Equals(ViewBag.Tip as string, "dukkan", StringComparison.OrdinalIgnoreCase);
+    ViewBag.Title = dukkanSayfasi ? "Dükkan Borçlandır" : "Daire Borçlandır";
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
 
@@ -172,8 +173,8 @@
 
     <div class="action-header">
         <div>
-            <h3 class="fw-bold mb-0 text-dark">Borçlandırma İşlemleri</h3>
-            <span class="text-muted small">Dairelere aidat yansıtma ve gecikme zammı işlemleri</span>
+            <h3 class="fw-bold mb-0 text-dark">@(dukkanSayfasi ? "Dükkan Borçlandırma İşlemleri" : "Borçlandırma İşlemleri")</h3>
+            <span class="text-muted small">@(dukkanSayfasi ? "Dükkanlara aidat yansıtma ve ekstra borçlandırma işlemleri" : "Dairelere aidat yansıtma ve gecikme zammı işlemleri")</span>
         </div>
         <button type="button" class="btn-action-lg" data-bs-toggle="modal" data-bs-target="#verticalycentered">
             <i class="bi bi-plus-circle-fill fs-5"></i> Ekstra Ekle
@@ -189,14 +190,15 @@
                 </div>
 
                 <form action="/AnaSayfa/DaireBorclandir" method="post">
+                    <input type="hidden" name="tip" value="@(dukkanSayfasi ? "dukkan" : "daire")" />
                     <div class="mb-3">
-                        <label class="form-label-custom">DAİRE SEÇİMİ</label>
+                        <label class="form-label-custom">@(dukkanSayfasi ? "DÜKKAN SEÇİMİ" : "DAİRE SEÇİMİ")</label>
                         <div class="input-group">
-                            <span class="input-group-text"><i class="bi bi-house-door"></i></span>
+                            <span class="input-group-text"><i class="bi @(dukkanSayfasi ? "bi-shop" : "bi-house-door")"></i></span>
                             <select name="DaireNo" class="form-select">
                                 @foreach (var item in ViewBag.Daireler)
                                 {
-                                    <option value="@item.DaireNo">Daire @item.DaireNo - @item.AdSoyad</option>
+                                    <option value="@item.DaireNo">@(dukkanSayfasi ? "Dükkan" : "Daire") @item.DaireNo - @item.AdSoyad</option>
                                 }
                             </select>
                         </div>
@@ -301,11 +303,11 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label-custom">Daire</label>
+                        <label class="form-label-custom">@(dukkanSayfasi ? "Dükkan" : "Daire")</label>
                         <select name="DaireNo" class="form-select">
                             @foreach (var item in ViewBag.Daireler)
                             {
-                                <option value="@item.DaireNo">Daire @item.DaireNo - @item.AdSoyad</option>
+                                <option value="@item.DaireNo">@(dukkanSayfasi ? "Dükkan" : "Daire") @item.DaireNo - @item.AdSoyad</option>
                             }
                         </select>
                     </div>

@@ -1,5 +1,6 @@
 ﻿@{
-    ViewBag.Title = "Toplu Geçmişe Dönük Borçlandır";
+    bool dukkanSayfasi = string.Equals(ViewBag.Tip as string, "dukkan", StringComparison.OrdinalIgnoreCase);
+    ViewBag.Title = dukkanSayfasi ? "Dükkan Borçlandır" : "Toplu Geçmişe Dönük Borçlandır";
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
 
@@ -223,11 +224,25 @@
 <div class="container-fluid py-4">
 
     <div class="action-header">
-        <h3 class="fw-bold mb-0 text-dark"><i class="bi bi-calendar2-range text-primary me-2"></i>Toplu Geçmişe Dönük Borçlandır</h3>
-        <span class="text-muted small">Seçtiğiniz ay/yıl için birden fazla daireyi tek seferde, her dairenin tutarını ayrı ayrı girerek borçlandırın.</span>
+        <h3 class="fw-bold mb-0 text-dark">
+            @if (dukkanSayfasi)
+            {
+                <i class="bi bi-shop text-warning me-2"></i><text>Dükkan Borçlandır</text>
+            }
+            else
+            {
+                <i class="bi bi-calendar2-range text-primary me-2"></i><text>Toplu Geçmişe Dönük Borçlandır</text>
+            }
+        </h3>
+        <span class="text-muted small">
+            @(dukkanSayfasi
+                ? "Seçili dükkanlara tek seferde ayrı tutar ve türlerde seri borç yazın (isteğe bağlı bazılarının işaretini kaldırabilirsiniz)."
+                : "Seçtiğiniz ay/yıl için birden fazla daireyi tek seferde, her dairenin tutarını ayrı ayrı girerek borçlandırın.")
+        </span>
     </div>
 
     <form id="topluForm" action="/AnaSayfa/TopluGecmisBorclandir" method="post">
+        <input type="hidden" name="tip" value="@(dukkanSayfasi ? "dukkan" : "")" />
 
         <!-- ÜST PANEL: Dönem + Toplu doldurma -->
         <div class="panel-card">
@@ -263,21 +278,32 @@
                         <span class="fw-bold text-primary"><i class="bi bi-magic me-1"></i>Toplu Doldur</span>
                         <span class="text-muted small ms-2">Girdiğiniz değerler aşağıdaki <b>seçili</b> tüm dairelere uygulanır. Sonrasında tek tek değiştirebilirsiniz.</span>
                     </div>
-                    <div class="col-md-4 col-6">
+                    @if (!dukkanSayfasi)
+                    {
+                        <div class="col-md-2 col-6">
+                            <label class="form-label-custom">Filtre</label>
+                            <select id="tipFilter" class="form-select">
+                                <option value="all">Tümü</option>
+                                <option value="daire">Sadece Daireler</option>
+                                <option value="dukkan">Sadece Dükkanlar</option>
+                            </select>
+                        </div>
+                    }
+                    <div class="col-md-3 col-6">
                         <label class="form-label-custom">Tutar (hepsine)</label>
                         <div class="input-group">
                             <span class="input-group-text">₺</span>
                             <input type="text" id="topluTutar" class="form-control fw-bold" placeholder="0" />
                         </div>
                     </div>
-                    <div class="col-md-3 col-6">
+                    <div class="col-md-2 col-6">
                         <label class="form-label-custom">Tür (hepsine)</label>
                         <select id="topluTur" class="form-select">
                             <option value="aidat">Aidat</option>
                             <option value="demirbas">Demirbaş</option>
                         </select>
                     </div>
-                    <div class="col-md-3 col-12">
+                    <div class="col-md-3 col-6">
                         <button type="button" class="btn-apply w-100" id="topluUygulaBtn">
                             <i class="bi bi-arrow-down-circle me-1"></i> Seçililere Uygula
                         </button>
@@ -295,7 +321,7 @@
                             <th style="width:50px;text-align:center;">
                                 <input type="checkbox" class="big-check" id="selectAll" checked />
                             </th>
-                            <th style="width:90px;">Daire</th>
+                            <th style="width:90px;">@(dukkanSayfasi ? "Dükkan" : "Daire")</th>
                             <th>Ad Soyad</th>
                             <th style="width:180px;text-align:right;">Tutar</th>
                             <th style="width:160px;">Tür</th>
@@ -304,13 +330,19 @@
                     <tbody>
                         @foreach (var item in ViewBag.Daireler)
                         {
-                            <tr class="daire-row">
+                            <tr class="daire-row" data-tip="@(item.DukkanMi ? "dukkan" : "daire")">
                                 <td style="text-align:center;">
                                     <input type="checkbox" class="big-check row-check" checked />
                                     <input type="hidden" class="row-daireno" value="@item.DaireNo" />
                                 </td>
                                 <td><span class="daire-no-badge">@item.DaireNo</span></td>
-                                <td>@item.AdSoyad</td>
+                                <td>
+                                    @item.AdSoyad
+                                    @if (item.DukkanMi)
+                                    {
+                                        <span class="badge bg-warning text-dark ms-1">Dükkan</span>
+                                    }
+                                </td>
                                 <td style="text-align:right;">
                                     <div class="input-group row-tutar ms-auto">
                                         <span class="input-group-text">₺</span>
@@ -379,11 +411,24 @@
             $('#selectAll').prop('checked', $('.row-check:checked').length === $('.row-check').length);
         });
 
+        // Filtre (Tümü / Daireler / Dükkanlar)
+        $('#tipFilter').on('change', function () {
+            var tip = $(this).val() || 'all';
+            $('.daire-row').each(function () {
+                var $row = $(this);
+                var rowTip = $row.data('tip') || 'daire';
+                var goster = (tip === 'all' || rowTip === tip);
+                $row.toggle(goster);
+                $row.find('.row-check').prop('checked', goster);
+            });
+            $('#selectAll').prop('checked', $('.row-check:visible:checked').length === $('.row-check:visible').length && $('.row-check:visible').length > 0);
+        });
+
         // Toplu doldur: seçili satırlara tutar + tür yaz
         $('#topluUygulaBtn').on('click', function () {
             var tutar = $('#topluTutar').val().replace(/[.,\s]/g, '');
             var tur = $('#topluTur').val();
-            $('.daire-row').each(function () {
+            $('.daire-row:visible').each(function () {
                 var $row = $(this);
                 if ($row.find('.row-check').is(':checked')) {
                     if (tutar !== '') { $row.find('.row-tutar-input').val(tutar); }

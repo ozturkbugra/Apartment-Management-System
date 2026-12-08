@@ -19,6 +19,7 @@ namespace ApartmanAidatTakip.Models
         public string Adres { get; set; }
         public string VergiNo { get; set; }
         public Nullable<int> DaireSayisi { get; set; }
+        public Nullable<int> DukkanSayisi { get; set; }
         public string Durum { get; set; }
         public Nullable<System.DateTime> SozlesmeBitisTarihi { get; set; }
         public Nullable<System.DateTime> SozlesmeBaslamaTarihi { get; set; }

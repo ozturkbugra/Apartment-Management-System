@@ -112,8 +112,8 @@ else
 
                         <div class="bina-meta-grid">
                             <div class="bina-meta-item">
-                                <div class="bina-meta-label">Daire Sayısı</div>
-                                <div class="bina-meta-val">@(item.DaireSayisi ?? 0) Daire</div>
+                                <div class="bina-meta-label">Daire / Dükkan</div>
+                                <div class="bina-meta-val">@(item.DaireSayisi ?? 0) Daire / @(item.DukkanSayisi ?? 0) Dükkan</div>
                             </div>
                             <div class="bina-meta-item">
                                 <div class="bina-meta-label">Vergi No</div>
@@ -259,13 +259,17 @@ else
                         <input type="text" name="Adres" placeholder="Açık adres" id="Adres" class="form-control rounded-3" />
                     </div>
                     <div class="row g-2 mb-2">
-                        <div class="col-6">
+                        <div class="col-4">
                             <label class="form-label small fw-semibold">Vergi No</label>
                             <input type="text" name="VergiNo" placeholder="10 haneli" id="VergiNo" class="form-control rounded-3" maxlength="10" />
                         </div>
-                        <div class="col-6">
+                        <div class="col-4">
                             <label class="form-label small fw-semibold">Daire Sayısı</label>
                             <input type="number" name="DaireSayisi" placeholder="Örn: 24" id="DaireSayisi" class="form-control rounded-3" min="1" />
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label small fw-semibold">Dükkan Sayısı</label>
+                            <input type="number" name="DukkanSayisi" placeholder="Örn: 2" id="DukkanSayisi" class="form-control rounded-3" min="0" value="0" />
                         </div>
                     </div>
                     <div class="mb-1">

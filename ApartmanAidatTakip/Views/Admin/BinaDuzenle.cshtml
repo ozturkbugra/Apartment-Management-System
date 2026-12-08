@@ -49,9 +49,13 @@
                             <label for="VergiNo" class="form-label small fw-semibold">Vergi No</label>
                             <input type="text" name="VergiNo" placeholder="Vergi No" id="VergiNo" class="form-control rounded-3" maxlength="10" value="@(bina != null ? bina.VergiNo : "")" />
                         </div>
-                        <div class="col-md-6">
+                        <div class="col-md-3">
                             <label for="DaireSayisi" class="form-label small fw-semibold">Daire Sayısı</label>
                             <input type="number" name="DaireSayisi" placeholder="Daire Sayısı" id="DaireSayisi" class="form-control rounded-3" value="@(bina != null ? bina.DaireSayisi : null)" min="1" />
+                        </div>
+                        <div class="col-md-3">
+                            <label for="DukkanSayisi" class="form-label small fw-semibold">Dükkan Sayısı</label>
+                            <input type="number" name="DukkanSayisi" placeholder="Dükkan Sayısı" id="DukkanSayisi" class="form-control rounded-3" value="@(bina != null ? (bina.DukkanSayisi ?? 0) : 0)" min="0" />
                         </div>
 
                         <div class="col-12">

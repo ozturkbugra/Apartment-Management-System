@@ -380,6 +380,7 @@ namespace ApartmanAidatTakip.Controllers
             {
                 binalar.SozlesmeBaslamaTarihi = DateTime.Now.Date;
                 binalar.Durum = "A";
+                binalar.DukkanSayisi = binalar.DukkanSayisi ?? 0;
                 db.Binalars.Add(binalar);
                 db.SaveChanges();
                 TempData["Basarili"] = "Bina Ekleme İşlemi Başarılı.";
@@ -411,6 +412,7 @@ namespace ApartmanAidatTakip.Controllers
                 eskibina.Adres = binalar.Adres;
                 eskibina.VergiNo = binalar.VergiNo;
                 eskibina.DaireSayisi = binalar.DaireSayisi;
+                eskibina.DukkanSayisi = binalar.DukkanSayisi ?? 0;
                 eskibina.SozlesmeBitisTarihi = binalar.SozlesmeBitisTarihi;
                 db.SaveChanges();
                 TempData["Basarili"] = "Bina Güncelleme İşlemi Başarılı.";

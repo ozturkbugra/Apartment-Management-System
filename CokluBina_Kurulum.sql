@@ -74,3 +74,16 @@ UPDATE [dbo].[Daireler]
 SET [GirisKodu] = RIGHT('0000' + CAST((ABS(CHECKSUM(NEWID())) % 9000) + 1000 AS VARCHAR(4)), 4)
 WHERE [GirisKodu] IS NULL;
 GO
+
+-- 5. Binalar tablosuna DukkanSayisi kolonu (varsayılan 0)
+IF COL_LENGTH('dbo.Binalar', 'DukkanSayisi') IS NULL
+BEGIN
+    ALTER TABLE [dbo].[Binalar]
+        ADD [DukkanSayisi] INT NULL CONSTRAINT [DF_Binalar_DukkanSayisi] DEFAULT (0);
+END
+GO
+
+UPDATE [dbo].[Binalar]
+SET [DukkanSayisi] = 0
+WHERE [DukkanSayisi] IS NULL;
+GO

@@ -813,32 +813,31 @@ namespace ApartmanAidatTakip.Controllers
             return RedirectToAction("Sakinler", "AnaSayfa");
         }
 
-        public ActionResult Sakinler()
+        public ActionResult Sakinler(string tip = "daire")
         {
             if (Request.Cookies["KullaniciBilgileri"] == null)
             {
-
                 return RedirectToAction("Login", "AnaSayfa");
             }
 
             Sabit();
-            Session["Aktif"] = "Sakinler";
+            bool dukkanMi = string.Equals(tip, "dukkan", StringComparison.OrdinalIgnoreCase);
+            Session["Aktif"] = dukkanMi ? "DukkanSakinleri" : "Sakinler";
+
             HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
             int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
-            var eklenensakinsayisi = db.Dairelers.Where(x => x.BinaID == BinaID).Count();
             var a = db.Binalars.Where(x => x.BinaID == BinaID).FirstOrDefault();
-            var olmasıgerekensakinsayisi = a.DaireSayisi;
 
-            if (eklenensakinsayisi < olmasıgerekensakinsayisi)
-            {
-                ViewBag.Durum = true;
-            }
-            else
-            {
-                ViewBag.Durum = false;
-            }
+            int eklenen = db.Dairelers.Count(x => x.BinaID == BinaID && x.DukkanMi == dukkanMi);
+            int kota = dukkanMi ? (a?.DukkanSayisi ?? 0) : (a?.DaireSayisi ?? 0);
 
-            ViewBag.Daireler = db.Dairelers.Where(x => x.BinaID == BinaID).OrderBy(x => x.DaireNo).ToList();
+            ViewBag.Durum = eklenen < kota;
+            ViewBag.Tip = dukkanMi ? "dukkan" : "daire";
+            ViewBag.KotaBilgi = eklenen + " / " + kota;
+            ViewBag.Daireler = db.Dairelers
+                .Where(x => x.BinaID == BinaID && x.DukkanMi == dukkanMi)
+                .OrderBy(x => x.DaireNo)
+                .ToList();
 
             return View();
         }
@@ -851,55 +850,64 @@ namespace ApartmanAidatTakip.Controllers
             int KullaniciID = Convert.ToInt32(userCookie.Values["KullaniciID"]);
             try
             {
-                var eklenensakinsayisi = db.Dairelers.Where(x => x.BinaID == BinaID).Count();
                 var a = db.Binalars.Where(x => x.BinaID == BinaID).FirstOrDefault();
-                var olmasıgerekensakinsayisi = a.DaireSayisi;
+                int daireno = 0;
 
-                if (eklenensakinsayisi <= olmasıgerekensakinsayisi)
+                if (daireler.DukkanMi)
                 {
-                    if (eklenensakinsayisi == 0)
+                    int eklenenDukkanSayisi = db.Dairelers.Count(x => x.BinaID == BinaID && x.DukkanMi);
+                    int dukkanKotasi = a?.DukkanSayisi ?? 0;
+                    if (eklenenDukkanSayisi >= dukkanKotasi)
                     {
-                        eklenensakinsayisi = 0;
+                        TempData["Hata"] = "Fazla Dükkan Eklemeye Çalıştınız. (Tanımlı dükkan sayısı: " + dukkanKotasi + ")";
+                        return RedirectToAction("Sakinler", "AnaSayfa", new { tip = "dukkan" });
                     }
 
-                    int sayi = eklenensakinsayisi + 1;
-
-                    int daireno = sayi;
-                    daireler.DaireNo = daireno;
-                    daireler.BinaID = BinaID;
-                    daireler.Borc = 0;
-                    daireler.GirisKodu = RastgelePinUret();
-                    db.Dairelers.Add(daireler);
-                    db.SaveChanges();
-                    Hareketler hareketler = new Hareketler()
-                    {
-                        BinaID = BinaID,
-                        KullaniciID = KullaniciID,
-                        OlayAciklama = sayi + " numaralı daire eklendi",
-                        Tarih = DateTime.Now,
-                        Tur = "Ekleme",
-                    };
-                    db.Hareketlers.Add(hareketler);
-                    db.SaveChanges();
-                    TempData["Basarili"] = "Sakin Başarıyla Eklendi.";
-
+                    int maxDukkanNo = db.Dairelers
+                        .Where(x => x.BinaID == BinaID && x.DukkanMi)
+                        .Select(x => x.DaireNo)
+                        .DefaultIfEmpty(1000)
+                        .Max() ?? 1000;
+                    daireno = Math.Max(1001, maxDukkanNo + 1);
                 }
                 else
                 {
-                    TempData["Hata"] = "Fazla Daire Sakini Eklemeye Çalıştınız.";
-
+                    var eklenensakinsayisi = db.Dairelers.Where(x => x.BinaID == BinaID && !x.DukkanMi).Count();
+                    var olmasiGereken = a?.DaireSayisi ?? 0;
+                    if (eklenensakinsayisi >= olmasiGereken)
+                    {
+                        TempData["Hata"] = "Fazla Daire Sakini Eklemeye Çalıştınız.";
+                        return RedirectToAction("Sakinler", "AnaSayfa", new { tip = "daire" });
+                    }
+                    daireno = eklenensakinsayisi + 1;
                 }
+
+                daireler.DaireNo = daireno;
+                daireler.BinaID = BinaID;
+                daireler.Borc = 0;
+                daireler.Telefon = TelefonHelper.Normalize10Hane(daireler.Telefon) ?? daireler.Telefon;
+                daireler.GirisKodu = RastgelePinUret();
+                db.Dairelers.Add(daireler);
+                db.SaveChanges();
+
+                Hareketler hareketler = new Hareketler()
+                {
+                    BinaID = BinaID,
+                    KullaniciID = KullaniciID,
+                    OlayAciklama = daireno + (daireler.DukkanMi ? " numaralı dükkan eklendi" : " numaralı daire eklendi"),
+                    Tarih = DateTime.Now,
+                    Tur = "Ekleme",
+                };
+                db.Hareketlers.Add(hareketler);
+                db.SaveChanges();
+                TempData["Basarili"] = daireler.DukkanMi ? "Dükkan Başarıyla Eklendi (No: " + daireno + ")." : "Sakin Başarıyla Eklendi.";
             }
             catch (Exception)
             {
-
                 TempData["Hata"] = "Bir Hata Oluştu !";
             }
 
-
-            ViewBag.Daireler = db.Dairelers.Where(x => x.BinaID == BinaID).OrderBy(x => x.DaireNo).ToList();
-
-            return RedirectToAction("Sakinler", "AnaSayfa");
+            return RedirectToAction("Sakinler", "AnaSayfa", new { tip = daireler.DukkanMi ? "dukkan" : "daire" });
         }
 
 
@@ -1258,24 +1266,28 @@ namespace ApartmanAidatTakip.Controllers
 
         }
 
-        public ActionResult DaireBorclandir()
+        public ActionResult DaireBorclandir(string tip = "daire")
         {
             if (Request.Cookies["KullaniciBilgileri"] == null)
             {
-
                 return RedirectToAction("Login", "AnaSayfa");
             }
             HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
             int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
 
-            ViewBag.Daireler = db.Dairelers.Where(x => x.BinaID == BinaID).OrderBy(x => x.DaireNo).ToList();
-            Session["Aktif"] = "DaireBorclandir";
+            bool dukkanMi = string.Equals(tip, "dukkan", StringComparison.OrdinalIgnoreCase);
+            ViewBag.Daireler = db.Dairelers
+                .Where(x => x.BinaID == BinaID && x.DukkanMi == dukkanMi)
+                .OrderBy(x => x.DaireNo)
+                .ToList();
+            ViewBag.Tip = dukkanMi ? "dukkan" : "daire";
+            Session["Aktif"] = dukkanMi ? "DukkanBorclandir" : "DaireBorclandir";
             Sabit();
             return View();
         }
 
         [HttpPost]
-        public ActionResult DaireBorclandir(Aidat aidat)
+        public ActionResult DaireBorclandir(Aidat aidat, string tip = null)
         {
             HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
             int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
@@ -1485,7 +1497,8 @@ namespace ApartmanAidatTakip.Controllers
 
 
 
-            return RedirectToAction("DaireBorclandir", "AnaSayfa");
+            bool dukkanYonlendir = db.Dairelers.Any(x => x.BinaID == BinaID && x.DaireNo == aidat.DaireNo && x.DukkanMi);
+            return RedirectToAction("DaireBorclandir", "AnaSayfa", new { tip = dukkanYonlendir ? "dukkan" : "daire" });
         }
 
 
@@ -1496,7 +1509,7 @@ namespace ApartmanAidatTakip.Controllers
         // bireysel DaireBorclandir gibi çalışır ama birden çok daireyi tek seferde
         // ve geçmiş aylara da işleyebilir. Gelecek ay engellenir, geçmiş serbesttir.
         // ======================================================================
-        public ActionResult TopluGecmisBorclandir()
+        public ActionResult TopluGecmisBorclandir(string tip = null)
         {
             if (Request.Cookies["KullaniciBilgileri"] == null)
             {
@@ -1505,20 +1518,27 @@ namespace ApartmanAidatTakip.Controllers
             HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
             int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
 
-            ViewBag.Daireler = db.Dairelers.AsNoTracking().Where(x => x.BinaID == BinaID).OrderBy(x => x.DaireNo).ToList();
-            Session["Aktif"] = "TopluGecmisBorclandir";
+            bool dukkanSayfasi = string.Equals(tip, "dukkan", StringComparison.OrdinalIgnoreCase);
+            ViewBag.Daireler = db.Dairelers.AsNoTracking()
+                .Where(x => x.BinaID == BinaID && (!dukkanSayfasi || x.DukkanMi))
+                .OrderBy(x => x.DaireNo)
+                .ToList();
+            ViewBag.Tip = dukkanSayfasi ? "dukkan" : "all";
+            Session["Aktif"] = dukkanSayfasi ? "DukkanBorclandir" : "TopluGecmisBorclandir";
             Sabit();
             return View();
         }
 
         [HttpPost]
-        public ActionResult TopluGecmisBorclandir(string AidatAy, int AidatYil, int[] DaireNolar, string[] Tutarlar, string[] Turler)
+        public ActionResult TopluGecmisBorclandir(string AidatAy, int AidatYil, int[] DaireNolar, string[] Tutarlar, string[] Turler, string tip = null)
         {
             HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
             int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
             int KullaniciID = Convert.ToInt32(userCookie.Values["KullaniciID"]);
 
-            Session["Aktif"] = "TopluGecmisBorclandir";
+            bool dukkanSayfasi = string.Equals(tip, "dukkan", StringComparison.OrdinalIgnoreCase);
+            ViewBag.Tip = dukkanSayfasi ? "dukkan" : "all";
+            Session["Aktif"] = dukkanSayfasi ? "DukkanBorclandir" : "TopluGecmisBorclandir";
 
             using (var transaction = db.Database.BeginTransaction())
             {
@@ -1528,7 +1548,7 @@ namespace ApartmanAidatTakip.Controllers
                     if (yeniAyKodu == 0)
                     {
                         TempData["Hata"] = "Geçersiz ay seçimi.";
-                        ViewBag.Daireler = db.Dairelers.AsNoTracking().Where(x => x.BinaID == BinaID).OrderBy(x => x.DaireNo).ToList();
+                        ViewBag.Daireler = db.Dairelers.AsNoTracking().Where(x => x.BinaID == BinaID && (!dukkanSayfasi || x.DukkanMi)).OrderBy(x => x.DaireNo).ToList();
                         Sabit();
                         return View();
                     }
@@ -1539,7 +1559,7 @@ namespace ApartmanAidatTakip.Controllers
                     if (AidatYil > buYil || (AidatYil == buYil && yeniAyKodu > buAy))
                     {
                         TempData["Hata"] = "Vakti gelmemiş (gelecek) bir döneme borçlandırma yapamazsınız.";
-                        ViewBag.Daireler = db.Dairelers.AsNoTracking().Where(x => x.BinaID == BinaID).OrderBy(x => x.DaireNo).ToList();
+                        ViewBag.Daireler = db.Dairelers.AsNoTracking().Where(x => x.BinaID == BinaID && (!dukkanSayfasi || x.DukkanMi)).OrderBy(x => x.DaireNo).ToList();
                         Sabit();
                         return View();
                     }
@@ -1547,7 +1567,7 @@ namespace ApartmanAidatTakip.Controllers
                     if (DaireNolar == null || DaireNolar.Length == 0)
                     {
                         TempData["Hata"] = "Borçlandırılacak daire seçmediniz.";
-                        ViewBag.Daireler = db.Dairelers.AsNoTracking().Where(x => x.BinaID == BinaID).OrderBy(x => x.DaireNo).ToList();
+                        ViewBag.Daireler = db.Dairelers.AsNoTracking().Where(x => x.BinaID == BinaID && (!dukkanSayfasi || x.DukkanMi)).OrderBy(x => x.DaireNo).ToList();
                         Sabit();
                         return View();
                     }
@@ -1563,36 +1583,24 @@ namespace ApartmanAidatTakip.Controllers
                     string baseAy = AidatAy;
                     string ekOnek = baseAy + " - "; // "Mayıs - "
 
+                    var dukkanNolari = dukkanSayfasi
+                        ? daireler.Where(x => x.DukkanMi && x.DaireNo.HasValue).Select(x => x.DaireNo.Value).ToList()
+                        : new List<int>();
+
                     var mevcutAidatAylar = db.Aidats.AsNoTracking()
                         .Where(x => x.BinaID == BinaID && x.AidatYil == AidatYil
+                                    && (!dukkanSayfasi || (x.DaireNo.HasValue && dukkanNolari.Contains(x.DaireNo.Value)))
                                     && (x.AidatAy == baseAy || x.AidatAy.StartsWith(ekOnek)))
                         .Select(x => x.AidatAy).ToList();
                     var mevcutEkAylar = db.Eks.AsNoTracking()
                         .Where(x => x.BinaID == BinaID && x.EkYil == AidatYil
+                                    && (!dukkanSayfasi || (x.DaireNo.HasValue && dukkanNolari.Contains(x.DaireNo.Value)))
                                     && (x.EkAy == baseAy || x.EkAy.StartsWith(ekOnek)))
                         .Select(x => x.EkAy).ToList();
 
-                    var tumEtiketler = mevcutAidatAylar.Concat(mevcutEkAylar).ToList();
-
-                    // Mevcut en büyük sıra numarasını bul (düz "Mayıs" = 1 sayılır).
-                    int mevcutMaxNo = 0;
-                    foreach (var et in tumEtiketler)
-                    {
-                        if (et == baseAy)
-                        {
-                            if (mevcutMaxNo < 1) mevcutMaxNo = 1;
-                        }
-                        else if (et.StartsWith(ekOnek))
-                        {
-                            int no;
-                            if (int.TryParse(et.Substring(ekOnek.Length).Trim(), out no) && no > mevcutMaxNo)
-                                mevcutMaxNo = no;
-                        }
-                    }
-
-                    // Hiç kayıt yoksa düz ay adı; varsa bir sonraki numara ile etiketli ay.
-                    string efektifAy = (mevcutMaxNo == 0) ? baseAy : (ekOnek + (mevcutMaxNo + 1));
-                    bool etiketlendi = (mevcutMaxNo > 0);
+                    string efektifAidatAy = SiraliAyEtiketiBul(baseAy, mevcutAidatAylar);
+                    string efektifEkAy = SiraliAyEtiketiBul(baseAy, mevcutEkAylar);
+                    bool etiketlendi = (efektifAidatAy != baseAy || efektifEkAy != baseAy);
 
                     int eklenenSayisi = 0;
                     int atlananSayisi = 0;
@@ -1618,7 +1626,7 @@ namespace ApartmanAidatTakip.Controllers
                         {
                             db.Eks.Add(new Ek()
                             {
-                                EkAy = efektifAy,
+                                EkAy = efektifEkAy,
                                 EkYil = AidatYil,
                                 EkTutar = tutar,
                                 DaireNo = daireNo,
@@ -1630,7 +1638,7 @@ namespace ApartmanAidatTakip.Controllers
                         {
                             db.Aidats.Add(new Aidat()
                             {
-                                AidatAy = efektifAy,
+                                AidatAy = efektifAidatAy,
                                 AidatYil = AidatYil,
                                 AidatTutar = tutar,
                                 DaireNo = daireNo,
@@ -1654,11 +1662,13 @@ namespace ApartmanAidatTakip.Controllers
                     }
 
                     // Tüm aidat/ek eklemeleri ve borç güncellemeleri tek SaveChanges ile
+                    string birimEtiket = dukkanSayfasi ? "dükkan" : "daire";
+                    string ozetAy = efektifAidatAy == efektifEkAy ? efektifAidatAy : (efektifAidatAy + " / " + efektifEkAy);
                     db.Hareketlers.Add(new Hareketler()
                     {
                         BinaID = BinaID,
                         KullaniciID = KullaniciID,
-                        OlayAciklama = efektifAy + " - " + AidatYil + " dönemi için " + eklenenSayisi + " daire toplu (geçmişe dönük) borçlandırılmıştır.",
+                        OlayAciklama = ozetAy + " - " + AidatYil + " dönemi için " + eklenenSayisi + " " + birimEtiket + " toplu (geçmişe dönük) borçlandırılmıştır.",
                         Tarih = DateTime.Now,
                         Tur = "Ekleme",
                     });
@@ -1666,9 +1676,8 @@ namespace ApartmanAidatTakip.Controllers
                     db.SaveChanges();
                     transaction.Commit();
 
-                    TempData["Basarili"] = eklenenSayisi + " daire \"" + efektifAy + " " + AidatYil + "\" dönemi için borçlandırıldı." +
-                        (etiketlendi ? " Bu dönem daha önce mevcut olduğundan geçmiş borçlanma \"" + efektifAy + "\" olarak işaretlendi." : "") +
-                        (atlananSayisi > 0 ? " (" + atlananSayisi + " daire tutar girilmediği için atlandı.)" : "");
+                    TempData["Basarili"] = eklenenSayisi + " " + birimEtiket + " \"" + baseAy + " " + AidatYil + "\" dönemi için borçlandırıldı." +
+                        (atlananSayisi > 0 ? " (" + atlananSayisi + " " + birimEtiket + " tutar girilmediği için atlandı.)" : "");
                 }
                 catch (Exception ex)
                 {
@@ -1677,9 +1686,33 @@ namespace ApartmanAidatTakip.Controllers
                 }
             }
 
-            ViewBag.Daireler = db.Dairelers.AsNoTracking().Where(x => x.BinaID == BinaID).OrderBy(x => x.DaireNo).ToList();
+            ViewBag.Daireler = db.Dairelers.AsNoTracking()
+                .Where(x => x.BinaID == BinaID && (!dukkanSayfasi || x.DukkanMi))
+                .OrderBy(x => x.DaireNo)
+                .ToList();
             Sabit();
             return View();
+        }
+
+        // Mevcut ay etiketlerine göre çakışma yoksa düz ay adını, varsa "Ay - N" sıralı etiketini döner.
+        private static string SiraliAyEtiketiBul(string baseAy, List<string> mevcutEtiketler)
+        {
+            string ekOnek = baseAy + " - ";
+            int mevcutMaxNo = 0;
+            foreach (var et in mevcutEtiketler)
+            {
+                if (et == baseAy)
+                {
+                    if (mevcutMaxNo < 1) mevcutMaxNo = 1;
+                }
+                else if (et != null && et.StartsWith(ekOnek))
+                {
+                    int no;
+                    if (int.TryParse(et.Substring(ekOnek.Length).Trim(), out no) && no > mevcutMaxNo)
+                        mevcutMaxNo = no;
+                }
+            }
+            return (mevcutMaxNo == 0) ? baseAy : (ekOnek + (mevcutMaxNo + 1));
         }
 
         // Ay adını ay koduna çevirir (0 = geçersiz). Yardımcı.
@@ -1815,10 +1848,10 @@ namespace ApartmanAidatTakip.Controllers
                         return View();
                     }
 
-                    // Daire sayısı kontrolü
+                    // Daire sayısı kontrolü (dükkanlar DaireSayisi kotasına dahil edilmez)
                     var tds = db.Binalars.FirstOrDefault(x => x.BinaID == BinaID);
                     int? tanimlanandairesayisi = tds.DaireSayisi ?? 0;
-                    int? eds = db.Dairelers.Count(x => x.BinaID == BinaID);
+                    int? eds = db.Dairelers.Count(x => x.BinaID == BinaID && !x.DukkanMi);
 
                     if (tanimlanandairesayisi != eds)
                     {
@@ -1889,7 +1922,7 @@ namespace ApartmanAidatTakip.Controllers
                     if (aidat.AidatTutar != null && borclanacakAylar.Count > 0)
                     {
                         aidatEklendi = true;
-                        var daireler = db.Dairelers.Where(x => x.BinaID == BinaID).ToList();
+                        var daireler = db.Dairelers.Where(x => x.BinaID == BinaID && !x.DukkanMi).ToList();
 
                         // Peşin ödeyenleri ilgili tüm yıllar için tek seferde çekiyoruz (Performans için)
                         var ilgiliYillar = borclanacakAylar.Select(t => t.Item1).Distinct().ToList();
@@ -2072,7 +2105,7 @@ namespace ApartmanAidatTakip.Controllers
                     {
                         if (donemeklendimi2 == null)
                         {
-                            var daireler2 = db.Dairelers.Where(x => x.BinaID == BinaID).ToList();
+                            var daireler2 = db.Dairelers.Where(x => x.BinaID == BinaID && !x.DukkanMi).ToList();
 
                             foreach (var item in daireler2)
                             {
