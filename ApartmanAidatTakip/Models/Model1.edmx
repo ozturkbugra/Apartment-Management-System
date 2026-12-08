@@ -59,6 +59,7 @@
           <Property Name="YonetimdeMi" Type="nvarchar" MaxLength="1" />
           <Property Name="Aciklama" Type="nvarchar(max)" />
           <Property Name="DukkanMi" Type="bit" Nullable="false" />
+          <Property Name="GirisKodu" Type="nvarchar" MaxLength="6" />
         </EntityType>
         <EntityType Name="DigerDaireSakinleri">
           <Key>
@@ -662,6 +663,7 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
           <Property Name="YonetimdeMi" Type="String" MaxLength="1" FixedLength="false" Unicode="true" />
           <Property Name="Aciklama" Type="String" MaxLength="Max" FixedLength="false" Unicode="true" />
           <Property Name="DukkanMi" Type="Boolean" Nullable="false" />
+          <Property Name="GirisKodu" Type="String" MaxLength="6" FixedLength="false" Unicode="true" />
         </EntityType>
         <EntityType Name="Ek">
           <Key>
@@ -1131,6 +1133,7 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
                 <ScalarProperty Name="DaireDurum" ColumnName="DaireDurum" />
                 <ScalarProperty Name="Borc" ColumnName="Borc" />
                 <ScalarProperty Name="DukkanMi" ColumnName="DukkanMi" />
+                <ScalarProperty Name="GirisKodu" ColumnName="GirisKodu" />
               </MappingFragment>
             </EntityTypeMapping>
           </EntitySetMapping>

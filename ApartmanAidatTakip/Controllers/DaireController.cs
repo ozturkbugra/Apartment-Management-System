@@ -66,46 +66,145 @@ namespace ApartmanAidatTakip.Controllers
             return View();
         }
 
-        public ActionResult Login()
+        public ActionResult Login(string bina = null)
         {
             DateTime simdi = DateTime.Now.Date;
-            ViewBag.Binalar = db.Binalars.Where(x => x.SozlesmeBitisTarihi >= simdi && x.Durum == "A").OrderBy(x => x.BinaKullaniciAdi).ToList();
+            if (!string.IsNullOrWhiteSpace(bina))
+            {
+                string temizBina = bina.Trim();
+                ViewBag.SeciliBina = db.Binalars.FirstOrDefault(x =>
+                    x.BinaKullaniciAdi == temizBina && x.SozlesmeBitisTarihi >= simdi && x.Durum == "A");
+            }
             return View();
         }
 
         [HttpPost]
-        public ActionResult Login(Daireler daireler)
+        public ActionResult Login(string Telefon, int? DaireNo, string GirisKodu, int? BinaID)
         {
             string ipKey = Request.UserHostAddress ?? "unknown";
+            DateTime simdi = DateTime.Now.Date;
+
+            if (BinaID.HasValue)
+            {
+                ViewBag.SeciliBina = db.Binalars.FirstOrDefault(x =>
+                    x.BinaID == BinaID.Value && x.SozlesmeBitisTarihi >= simdi && x.Durum == "A");
+            }
+
             int kalanKilit = LoginRateLimiter.KalanKilitSaniye(ipKey);
             if (kalanKilit > 0)
             {
                 ViewBag.Uyari = LoginRateLimiter.KilitMesaji(kalanKilit);
-                DateTime kilitSimdi = DateTime.Now.Date;
-                ViewBag.Binalar = db.Binalars.Where(x => x.SozlesmeBitisTarihi >= kilitSimdi && x.Durum == "A").OrderBy(x => x.BinaKullaniciAdi).ToList();
                 return View();
             }
 
-            var varmi = db.Dairelers.Where(x => x.BinaID == daireler.BinaID && x.TC == daireler.TC && x.DaireNo == daireler.DaireNo && x.Telefon == daireler.Telefon).FirstOrDefault();
-            if (varmi != null)
+            string normTel = TelefonHelper.Normalize10Hane(Telefon);
+            string temizKod = (GirisKodu ?? "").Trim();
+            if (string.IsNullOrEmpty(normTel) || normTel.Length != 10 || !DaireNo.HasValue || string.IsNullOrEmpty(temizKod))
+            {
+                LoginRateLimiter.HataKaydet(ipKey);
+                int yeniKilit = LoginRateLimiter.KalanKilitSaniye(ipKey);
+                ViewBag.Uyari = yeniKilit > 0
+                    ? LoginRateLimiter.KilitMesaji(yeniKilit)
+                    : "Lütfen telefon numarası, daire numarası ve giriş PIN kodunu giriniz.";
+                return View();
+            }
+
+            string sifirliTel = "0" + normTel;
+            var eslesenler = (from d in db.Dairelers
+                              join b in db.Binalars on d.BinaID equals b.BinaID
+                              where b.Durum == "A"
+                                    && b.SozlesmeBitisTarihi >= simdi
+                                    && (!BinaID.HasValue || d.BinaID == BinaID.Value)
+                                    && d.DaireNo == DaireNo.Value
+                                    && d.GirisKodu == temizKod
+                                    && (d.Telefon == normTel || d.Telefon == sifirliTel)
+                              select new { Daire = d, Bina = b }).ToList();
+
+            if (eslesenler.Count == 1)
             {
                 LoginRateLimiter.Sifirla(ipKey);
-                Session["DaireID"] = varmi.DaireID;
-                Session["AdSoyad"] = varmi.AdSoyad;
-                Session["DaireNo"] = varmi.DaireNo;
-                Session["TC"] = varmi.TC;
-                Session["Telefon"] = varmi.Telefon;
-                Session["BinaID"] = varmi.BinaID;
+                DaireOturumuBaslat(eslesenler[0].Daire);
                 return RedirectToAction("Index", "Daire");
             }
 
-            LoginRateLimiter.HataKaydet(ipKey);
-            int yeniKilit = LoginRateLimiter.KalanKilitSaniye(ipKey);
-            DateTime simdi = DateTime.Now.Date;
-            ViewBag.Binalar = db.Binalars.Where(x => x.SozlesmeBitisTarihi >= simdi && x.Durum == "A").OrderBy(x => x.BinaKullaniciAdi).ToList();
+            if (eslesenler.Count > 1)
+            {
+                LoginRateLimiter.Sifirla(ipKey);
+                Session["DaireSec_Idler"] = eslesenler.Select(x => x.Daire.DaireID).ToList();
+                return RedirectToAction("BinaSec", "Daire");
+            }
 
-            ViewBag.Uyari = yeniKilit > 0 ? LoginRateLimiter.KilitMesaji(yeniKilit) : "Hatalı Giriş";
+            LoginRateLimiter.HataKaydet(ipKey);
+            int kilit = LoginRateLimiter.KalanKilitSaniye(ipKey);
+            ViewBag.Uyari = kilit > 0
+                ? LoginRateLimiter.KilitMesaji(kilit)
+                : "Telefon numarası, daire numarası veya PIN kodu hatalı.";
             return View();
+        }
+
+        public ActionResult BinaSec()
+        {
+            var daireIdler = Session["DaireSec_Idler"] as List<int>;
+            if (daireIdler == null || daireIdler.Count == 0)
+            {
+                return RedirectToAction("Login", "Daire");
+            }
+
+            DateTime simdi = DateTime.Now.Date;
+            var secenekler = (from d in db.Dairelers
+                              join b in db.Binalars on d.BinaID equals b.BinaID
+                              where daireIdler.Contains(d.DaireID) && b.Durum == "A" && b.SozlesmeBitisTarihi >= simdi
+                              orderby b.BinaAdi
+                              select new DaireBinaSecenek
+                              {
+                                  DaireID = d.DaireID,
+                                  DaireNo = d.DaireNo ?? 0,
+                                  DukkanMi = d.DukkanMi,
+                                  BinaAdi = b.BinaAdi,
+                                  Adres = b.Adres
+                              }).ToList();
+
+            ViewBag.Secenekler = secenekler;
+            return View();
+        }
+
+        [HttpPost]
+        public ActionResult BinaSec(int daireId)
+        {
+            var daireIdler = Session["DaireSec_Idler"] as List<int>;
+            if (daireIdler == null || !daireIdler.Contains(daireId))
+            {
+                return RedirectToAction("Login", "Daire");
+            }
+
+            var secilenDaire = db.Dairelers.FirstOrDefault(x => x.DaireID == daireId);
+            if (secilenDaire == null)
+            {
+                return RedirectToAction("Login", "Daire");
+            }
+
+            Session.Remove("DaireSec_Idler");
+            DaireOturumuBaslat(secilenDaire);
+            return RedirectToAction("Index", "Daire");
+        }
+
+        private void DaireOturumuBaslat(Daireler daire)
+        {
+            Session["DaireID"] = daire.DaireID;
+            Session["AdSoyad"] = daire.AdSoyad;
+            Session["DaireNo"] = daire.DaireNo;
+            Session["TC"] = daire.TC;
+            Session["Telefon"] = daire.Telefon;
+            Session["BinaID"] = daire.BinaID;
+        }
+
+        public class DaireBinaSecenek
+        {
+            public int DaireID { get; set; }
+            public int DaireNo { get; set; }
+            public bool DukkanMi { get; set; }
+            public string BinaAdi { get; set; }
+            public string Adres { get; set; }
         }
 
         public ActionResult Makbuz(int? MakbuzID)

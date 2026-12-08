@@ -61,3 +61,16 @@ BEGIN
         ADD [DukkanMi] BIT NOT NULL CONSTRAINT [DF_Daireler_DukkanMi] DEFAULT (0);
 END
 GO
+
+-- 4. Daireler tablosuna GirisKodu (4 haneli PIN) kolonu
+IF COL_LENGTH('dbo.Daireler', 'GirisKodu') IS NULL
+BEGIN
+    ALTER TABLE [dbo].[Daireler]
+        ADD [GirisKodu] NVARCHAR(6) NULL;
+END
+GO
+
+UPDATE [dbo].[Daireler]
+SET [GirisKodu] = RIGHT('0000' + CAST((ABS(CHECKSUM(NEWID())) % 9000) + 1000 AS VARCHAR(4)), 4)
+WHERE [GirisKodu] IS NULL;
+GO

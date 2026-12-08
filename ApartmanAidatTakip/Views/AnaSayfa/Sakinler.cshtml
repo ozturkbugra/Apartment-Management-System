@@ -348,6 +348,14 @@
                             <td>
                                 <div class="small fw-semibold text-dark"><i class="bi bi-telephone me-1"></i> @formatliTelefon</div>
                                 <div class="small text-muted mt-1"><i class="bi bi-card-heading me-1"></i> @item.TC</div>
+                                <div class="small mt-1 d-flex align-items-center gap-2">
+                                    <span class="badge pin-badge">
+                                        <i class="bi bi-key-fill me-1"></i>PIN: @(string.IsNullOrEmpty(item.GirisKodu) ? "----" : item.GirisKodu)
+                                    </span>
+                                    <a href="/AnaSayfa/PinYenile/@item.DaireID" class="pin-refresh-link small" title="PIN Yenile" onclick="return confirm('Bu dairenin giriş PIN kodu yenilensin mi?');">
+                                        <i class="bi bi-arrow-clockwise"></i>
+                                    </a>
+                                </div>
                             </td>
                             <td>
                                 @if (item.DaireDurum == "Ev Sahibi")

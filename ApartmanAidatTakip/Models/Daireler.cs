@@ -25,5 +25,6 @@ namespace ApartmanAidatTakip.Models
         public string YonetimdeMi { get; set; }
         public string Aciklama { get; set; }
         public bool DukkanMi { get; set; }
+        public string GirisKodu { get; set; }
     }
 }

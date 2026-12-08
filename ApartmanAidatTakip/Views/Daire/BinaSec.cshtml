@@ -1,0 +1,106 @@
+@{
+    Layout = null;
+    var secenekler = ViewBag.Secenekler as List<ApartmanAidatTakip.Controllers.DaireController.DaireBinaSecenek>
+        ?? new List<ApartmanAidatTakip.Controllers.DaireController.DaireBinaSecenek>();
+}
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1.0" name="viewport">
+    <title>Apartman Aidat Yazılımı - Daire Seçimi</title>
+
+    <link href="/Content/Admin/assets/img/favicon.png" rel="icon">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="/Content/Admin/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/Content/Admin/assets/vendor/bootstrap-icons/bootstrap-icons.css" rel="stylesheet">
+    <link href="/Content/Admin/assets/css/darkmode.css" rel="stylesheet">
+    <script src="/Content/Admin/assets/js/darkmode.js"></script>
+
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #f5f6fa;
+        }
+        .daire-sec-wrap {
+            max-width: 520px;
+            width: 100%;
+        }
+        .daire-item-btn {
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 14px 16px;
+            background: #fff;
+            color: #1e293b;
+            text-align: left;
+            transition: all 0.15s ease;
+            width: 100%;
+        }
+        .daire-item-btn:hover {
+            border-color: #16a34a;
+            background: #f8fafc;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(22, 163, 74, 0.12);
+        }
+        .daire-item-sub {
+            color: #64748b;
+        }
+        html.dark-mode .daire-item-btn {
+            background: var(--dm-surface-2, #1e293b);
+            border-color: var(--dm-border, #334155);
+            color: var(--dm-text, #f1f5f9);
+        }
+        html.dark-mode .daire-item-btn:hover {
+            background: #273449;
+            border-color: #4ade80;
+            box-shadow: 0 4px 12px rgba(74, 222, 128, 0.2);
+        }
+        html.dark-mode .daire-item-sub {
+            color: var(--dm-muted, #94a3b8);
+        }
+    </style>
+</head>
+<body>
+    <main class="container d-flex flex-column align-items-center justify-content-center min-vh-100 py-4">
+        <div class="daire-sec-wrap">
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body p-4">
+                    <div class="text-center mb-3">
+                        <img src="~/Content/Admin/assets/img/logo.png" width="130" alt="">
+                    </div>
+                    <h5 class="text-center fw-bold mb-1">Dairenizi Seçiniz</h5>
+                    <p class="text-center text-muted small mb-4">Birden fazla binada eşleşen daireniz bulundu. Devam etmek istediğiniz binayı seçin.</p>
+
+                    <form method="post" action="/Daire/BinaSec" class="d-grid gap-2">
+                        @foreach (var item in secenekler)
+                        {
+                            <button type="submit" name="daireId" value="@item.DaireID" class="daire-item-btn d-flex align-items-center justify-content-between">
+                                <div>
+                                    <div class="fw-semibold">
+                                        <i class="bi bi-building text-success me-2"></i>@item.BinaAdi
+                                        <span class="badge bg-success-subtle text-success ms-1">
+                                            @(item.DukkanMi ? "Dükkan" : "Daire") @item.DaireNo
+                                        </span>
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(item.Adres))
+                                    {
+                                        <div class="small daire-item-sub mt-1">@item.Adres</div>
+                                    }
+                                </div>
+                                <i class="bi bi-chevron-right text-muted"></i>
+                            </button>
+                        }
+                    </form>
+
+                    <div class="text-center mt-4">
+                        <a href="/Daire/Login" class="small text-secondary text-decoration-none">
+                            <i class="bi bi-arrow-left me-1"></i>Giriş ekranına dön
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</body>
+</html>

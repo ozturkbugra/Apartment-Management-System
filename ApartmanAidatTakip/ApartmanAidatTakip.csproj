@@ -831,6 +831,7 @@
     <Content Include="Views\AnaSayfa\DaireSorgu.cshtml" />
     <Content Include="Views\Shared\_DaireLayout.cshtml" />
     <Content Include="Views\Daire\Login.cshtml" />
+    <Content Include="Views\Daire\BinaSec.cshtml" />
     <Content Include="Views\Daire\Index.cshtml" />
     <Content Include="Views\Admin\Duyurular.cshtml" />
     <Content Include="Views\AnaSayfa\Notlar.cshtml" />

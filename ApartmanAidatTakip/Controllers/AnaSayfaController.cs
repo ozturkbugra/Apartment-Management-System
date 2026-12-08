@@ -783,6 +783,36 @@ namespace ApartmanAidatTakip.Controllers
             return View();
         }
 
+        private static string RastgelePinUret()
+        {
+            using (var rng = new System.Security.Cryptography.RNGCryptoServiceProvider())
+            {
+                byte[] bytes = new byte[4];
+                rng.GetBytes(bytes);
+                int val = Math.Abs(BitConverter.ToInt32(bytes, 0)) % 9000 + 1000;
+                return val.ToString();
+            }
+        }
+
+        public ActionResult PinYenile(int id)
+        {
+            if (Request.Cookies["KullaniciBilgileri"] == null)
+            {
+                return RedirectToAction("Login", "AnaSayfa");
+            }
+            HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
+            int binaId = Convert.ToInt32(userCookie.Values["BinaID"]);
+
+            var daire = db.Dairelers.FirstOrDefault(x => x.DaireID == id && x.BinaID == binaId);
+            if (daire != null)
+            {
+                daire.GirisKodu = RastgelePinUret();
+                db.SaveChanges();
+                TempData["Basarili"] = daire.DaireNo + " numaralı dairenin giriş PIN kodu yenilendi: " + daire.GirisKodu;
+            }
+            return RedirectToAction("Sakinler", "AnaSayfa");
+        }
+
         public ActionResult Sakinler()
         {
             if (Request.Cookies["KullaniciBilgileri"] == null)
@@ -838,6 +868,7 @@ namespace ApartmanAidatTakip.Controllers
                     daireler.DaireNo = daireno;
                     daireler.BinaID = BinaID;
                     daireler.Borc = 0;
+                    daireler.GirisKodu = RastgelePinUret();
                     db.Dairelers.Add(daireler);
                     db.SaveChanges();
                     Hareketler hareketler = new Hareketler()
@@ -927,7 +958,8 @@ namespace ApartmanAidatTakip.Controllers
                                 TC = worksheet.Cells[row, 3].Value?.ToString() ?? "", // Sabit değer
                                 DaireDurum = worksheet.Cells[row, 4].Value?.ToString() ?? "", // Sabit değer
                                 Borc = 0, // Sabit değer
-                                YonetimdeMi = "H" // Sabit değer
+                                YonetimdeMi = "H", // Sabit değer
+                                GirisKodu = RastgelePinUret()
                             };
 
                             daireListesi.Add(daire);

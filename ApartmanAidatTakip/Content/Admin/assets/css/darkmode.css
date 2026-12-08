@@ -360,6 +360,27 @@ html.dark-mode .select2-container--default .select2-search--inline .select2-sear
 html.dark-mode .form-text {
     color: var(--dm-muted) !important;
 }
+
+/* Sakin PIN rozeti */
+.pin-badge {
+    background-color: #eef2ff;
+    color: #3730a3;
+    border: 1px solid #c7d2fe;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    padding: 4px 8px;
+}
+.pin-refresh-link {
+    color: #4f46e5;
+}
+html.dark-mode .pin-badge {
+    background-color: rgba(59, 130, 246, 0.2) !important;
+    color: #bfdbfe !important;
+    border: 1px solid rgba(96, 165, 250, 0.45) !important;
+}
+html.dark-mode .pin-refresh-link {
+    color: #60a5fa !important;
+}
 html.dark-mode .select2-container--default .select2-selection--single .select2-selection__rendered {
     color: var(--dm-text) !important;
 }

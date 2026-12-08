@@ -138,39 +138,43 @@
                                     <div class="text-center mb-3">
                                         <img src="~/Content/Admin/assets/img/logo.png" width="150" alt="">
                                     </div>
-                                    <h5 class="card-title text-center mb-3">Daire Sakini Giriş Paneli</h5>
+                                    <h5 class="card-title text-center mb-2">Daire Sakini Giriş Paneli</h5>
+                                    @if (ViewBag.SeciliBina != null)
+                                    {
+                                        var seciliBina = ViewBag.SeciliBina as ApartmanAidatTakip.Models.Binalar;
+                                        <div class="text-center mb-3">
+                                            <span class="badge bg-primary-subtle text-primary px-3 py-2 rounded-pill">
+                                                <i class="bi bi-building me-1"></i>@seciliBina.BinaAdi
+                                            </span>
+                                        </div>
+                                    }
 
                                     <form method="post" action="/Daire/Login" class="row g-3 needs-validation" novalidate>
+                                        @if (ViewBag.SeciliBina != null)
+                                        {
+                                            var seciliBina = ViewBag.SeciliBina as ApartmanAidatTakip.Models.Binalar;
+                                            <input type="hidden" name="BinaID" value="@seciliBina.BinaID" />
+                                        }
 
                                         <div class="col-12">
-                                            <label for="BinaID" class="form-label">Bina Adı</label>
-                                            <select class="form-select" name="BinaID" id="BinaID" required>
-                                                <option value="">Bina Seçiniz</option>
-                                                @foreach (var item in ViewBag.Binalar)
-                                                {
-                                                    <option value="@item.BinaID">@item.BinaKullaniciAdi</option>
-                                                }
-                                            </select>
+                                            <label for="Telefon" class="form-label">Telefon Numarası</label>
+                                            <input type="text" name="Telefon" class="form-control telefon-mask" id="Telefon" placeholder="05XX XXX XX XX" maxlength="14" inputmode="numeric" required>
                                         </div>
 
                                         <div class="col-12">
-                                            <label for="KullaniciAdi" class="form-label">Daire No</label>
-                                            <input type="text" name="DaireNo" class="form-control" id="DaireNo" required>
+                                            <label for="DaireNo" class="form-label">Daire No</label>
+                                            <input type="number" name="DaireNo" class="form-control" id="DaireNo" placeholder="Örn: 5" inputmode="numeric" required>
                                         </div>
 
                                         <div class="col-12">
-                                            <label for="Parola" class="form-label">TC Kimlik No</label>
-                                            <input type="text" name="TC" class="form-control" id="TC" maxlength="11" required>
-                                        </div>
-                                        <div class="col-12">
-                                            <label for="Parola" class="form-label">Telefon No (Başında 0 olmadan 10 haneli giriniz)</label>
-                                            <input type="text" name="Telefon" class="form-control" id="Telefon" maxlength="10" required>
+                                            <label for="GirisKodu" class="form-label">Giriş PIN Kodu</label>
+                                            <input type="password" name="GirisKodu" class="form-control" id="GirisKodu" placeholder="4 haneli PIN (yöneticinizden alabilirsiniz)" maxlength="6" inputmode="numeric" required>
                                         </div>
 
                                         <div class="col-12">
                                             @if (!string.IsNullOrEmpty(ViewBag.Uyari))
                                             {
-                                                <div class="alert alert-danger text-center">@ViewBag.Uyari</div>
+                                                <div class="alert alert-danger text-center mb-0 py-2 small">@ViewBag.Uyari</div>
                                             }
                                         </div>
 
@@ -202,13 +206,22 @@
     <!-- Select2 JS -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
 
-    <!-- Initialize Select2 -->
     <script>
+        function formatTelefonMask(val) {
+            var d = (val || '').replace(/\D/g, '');
+            if (!d) return '';
+            if (d.charAt(0) !== '0') d = '0' + d;
+            d = d.substring(0, 11);
+            var out = d.substring(0, 4);
+            if (d.length > 4) out += ' ' + d.substring(4, 7);
+            if (d.length > 7) out += ' ' + d.substring(7, 9);
+            if (d.length > 9) out += ' ' + d.substring(9, 11);
+            return out;
+        }
+
         $(document).ready(function () {
-            $('#BinaID').select2({
-                width: '100%',
-                placeholder: 'Bina Seçiniz',
-                allowClear: true
+            $(document).on('input', '.telefon-mask', function () {
+                $(this).val(formatTelefonMask($(this).val()));
             });
         });
     </script>
