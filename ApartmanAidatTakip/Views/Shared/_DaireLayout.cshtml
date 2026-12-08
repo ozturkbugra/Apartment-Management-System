@@ -93,7 +93,7 @@
     <header id="header" class="header fixed-top d-flex align-items-center">
 
         <div class="d-flex align-items-center justify-content-between">
-            <a href="/AnaSayfa" class="logo d-flex align-items-center">
+            <a href="/Daire/Index" class="logo d-flex align-items-center">
                 <img src="~/Content/Admin/assets/img/logo.png" alt="">
                 <span class="d-none d-lg-block">Aidat Yazılımı</span>
             </a>
@@ -135,6 +135,16 @@
                         </li>
 
                         <li>
+                            <a class="dropdown-item d-flex align-items-center" href="/Daire/PinDegistir">
+                                <i class="bi bi-key"></i>
+                                <span>PIN Değiştir</span>
+                            </a>
+                        </li>
+                        <li>
+                            <hr class="dropdown-divider">
+                        </li>
+
+                        <li>
                             <a class="dropdown-item d-flex align-items-center" href="/Daire/Logout">
                                 <i class="bi bi-box-arrow-right"></i>
                                 <span>Çıkış Yap</span>
@@ -152,12 +162,20 @@
     <aside id="sidebar" class="sidebar">
 
         <ul class="sidebar-nav" id="sidebar-nav">
-
-           
+            @{
+                string daireAction = (ViewContext.RouteData.Values["action"] ?? "").ToString();
+                bool pinSayfasi = string.Equals(daireAction, "PinDegistir", StringComparison.OrdinalIgnoreCase);
+            }
                 <li class="nav-item">
-                    <a class="nav-link" href="/Daire">
+                    <a class="nav-link @(pinSayfasi ? "collapsed" : "")" href="/Daire">
                         <i class="bi bi-house"></i>
                         <span>Ana Sayfa</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link @(pinSayfasi ? "" : "collapsed")" href="/Daire/PinDegistir">
+                        <i class="bi bi-key"></i>
+                        <span>PIN Değiştir</span>
                     </a>
                 </li>
             

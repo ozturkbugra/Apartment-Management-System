@@ -1,130 +1,648 @@
-﻿@if (Session["DaireID"] == null)
+﻿@using ApartmanAidatTakip.Models
+@if (Session["DaireID"] == null)
 {
     Response.Redirect("/Daire/Login");
 }
 
 @{
-    ViewBag.Title = "Ana Sayfa";
+    ViewBag.Title = "Daire Paneli";
     Layout = "~/Views/Shared/_DaireLayout.cshtml";
     string tl = "₺";
+
+    var odenmeyenAidatlar = ViewBag.OdenmeyenAidatlar as List<Aidat> ?? new List<Aidat>();
+    var odenmeyenEkler = ViewBag.OdenmeyenEkler as List<Ek> ?? new List<Ek>();
+    var odenenMakbuzlar = ViewBag.OdenenMakbuzlar as List<Makbuz> ?? new List<Makbuz>();
+    var makbuzDonemleri = ViewBag.MakbuzDonemleri as Dictionary<int, List<string>> ?? new Dictionary<int, List<string>>();
+    decimal borc = ViewBag.Borc != null ? Convert.ToDecimal(ViewBag.Borc) : 0m;
+    bool dukkanMi = ViewBag.DukkanMi != null && (bool)ViewBag.DukkanMi;
+    int toplamBorcluAdet = odenmeyenAidatlar.Count + odenmeyenEkler.Count;
+
+    var tumOdenenDonemler = makbuzDonemleri.Values
+        .SelectMany(x => x)
+        .Where(x => !string.IsNullOrWhiteSpace(x))
+        .Distinct()
+        .OrderBy(x => x)
+        .ToList();
 }
 
-<div class="card">
-    <div class="card-header">
-        <h5>Daire Sakini Bilgileri</h5>
-    </div>
-    <div class="card-body">
-        <br />
-        <h5>Bina Adı: @ViewBag.BinaAdi</h5>
-        <h5>Daire No: @Session["DaireNo"]</h5>
-        <h5>Ad Soyad: @Session["AdSoyad"]</h5>
-        <h5>Borç: @ViewBag.Borc.ToString("N2") @tl</h5>
-    </div>
-</div>
+<style>
+    .daire-shell {
+        max-width: 1200px;
+        margin: 0 auto;
+    }
 
+    .daire-hero {
+        background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+        color: #fff;
+        border-radius: 18px;
+        padding: 20px;
+        box-shadow: 0 10px 25px rgba(37, 99, 235, 0.22);
+        margin-bottom: 18px;
+    }
 
-<h2>Borçlu Dönemler</h2>
+    .daire-hero-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(255, 255, 255, 0.16);
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        color: #fff;
+        padding: 4px 12px;
+        border-radius: 999px;
+        font-size: 0.8rem;
+        font-weight: 600;
+    }
 
-<div class="row">
-    <div class="col-md-6 col-sm-12">
-        <div class="card-body">
-            <h5 class="card-title">Aidat Borçları</h5>
-            <div class="table-responsive">
-                <table class="table table-borderless table-striped table-danger table-hover datatable">
-                    <thead>
-                        <tr>
+    .daire-pin-btn {
+        background: #fbbf24 !important;
+        color: #0f172a !important;
+        border: none !important;
+        font-weight: 700 !important;
+    }
 
-                            <th scope="col">Dönem</th>
-                            <th scope="col">Tutar</th>
+    .daire-pin-btn:hover {
+        background: #f59e0b !important;
+        color: #0f172a !important;
+    }
 
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var item in ViewBag.OdenmeyenAidatlar)
-                        {
+    .daire-borc-box {
+        background: rgba(255, 255, 255, 0.14);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        border-radius: 14px;
+        padding: 14px 16px;
+        margin-top: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
 
-                            <tr>
+    .daire-borc-tutar {
+        font-size: 1.65rem;
+        font-weight: 700;
+        line-height: 1.1;
+    }
 
-                                <td>@item.AidatAy - @item.AidatYil</td>
+    .daire-stat-row {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        margin-bottom: 20px;
+    }
 
-                                <td>@item.AidatTutar.ToString("N2") @tl</td>
-                            </tr>
+    .daire-stat-card {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 12px 10px;
+        text-align: center;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
 
-                        }
+    .daire-stat-num {
+        font-size: 1.25rem;
+        font-weight: 700;
+        line-height: 1.2;
+    }
 
-                    </tbody>
-                </table>
+    .daire-stat-lbl {
+        font-size: 0.72rem;
+        color: #64748b;
+        margin-top: 2px;
+        font-weight: 600;
+    }
+
+    .daire-section-card {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 16px;
+        margin-bottom: 18px;
+        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+    }
+
+    .daire-section-title {
+        font-size: 1rem;
+        font-weight: 700;
+        margin-bottom: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .donem-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 12px 14px;
+        border-radius: 12px;
+        border: 1px solid #e2e8f0;
+        border-top-width: 4px;
+        background: #f8fafc;
+        height: 100%;
+    }
+
+    .donem-card.aidat {
+        border-top-color: #ef4444;
+    }
+
+    .donem-card.ek {
+        border-top-color: #f59e0b;
+    }
+
+    .donem-card.makbuz {
+        border-top-color: #10b981;
+    }
+
+    .donem-pill {
+        display: inline-block;
+        background: rgba(16, 185, 129, 0.14);
+        color: #047857;
+        border: 1px solid rgba(16, 185, 129, 0.3);
+        font-size: 0.72rem;
+        font-weight: 600;
+        padding: 2px 7px;
+        border-radius: 6px;
+        margin: 2px 3px 2px 0;
+    }
+
+    .makbuz-btn,
+    a.makbuz-btn,
+    a.makbuz-btn:hover,
+    a.makbuz-btn:focus {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 7px 12px;
+        border-radius: 9px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+        color: #ffffff !important;
+        background-color: #16a34a !important;
+        border-color: #16a34a !important;
+    }
+
+    .makbuz-btn:hover {
+        background-color: #15803d !important;
+        border-color: #15803d !important;
+    }
+
+    .daire-pagination {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 16px;
+        padding-top: 12px;
+        border-top: 1px solid #e2e8f0;
+    }
+
+    .daire-page-btns {
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+    }
+
+    .daire-page-btns button {
+        border: 1px solid #cbd5e1;
+        background: #fff;
+        color: #334155;
+        border-radius: 8px;
+        padding: 5px 11px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .daire-page-btns button.active {
+        background: #2563eb;
+        border-color: #2563eb;
+        color: #fff;
+    }
+
+    .daire-page-btns button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+    }
+
+    html.dark-mode .daire-stat-card,
+    html.dark-mode .daire-section-card {
+        background: var(--dm-surface, #1e293b);
+        border-color: var(--dm-border, #334155);
+        color: var(--dm-text, #f1f5f9);
+    }
+
+    html.dark-mode .daire-stat-lbl {
+        color: var(--dm-muted, #94a3b8);
+    }
+
+    html.dark-mode .donem-card {
+        background: var(--dm-surface-2, #0f172a);
+        border-color: var(--dm-border, #334155);
+        color: var(--dm-text, #f1f5f9);
+    }
+
+    html.dark-mode .donem-pill {
+        background: rgba(16, 185, 129, 0.18);
+        color: #6ee7b7;
+        border-color: rgba(52, 211, 153, 0.35);
+    }
+
+    html.dark-mode .daire-pagination {
+        border-top-color: var(--dm-border, #334155);
+    }
+
+    html.dark-mode .daire-page-btns button {
+        background: var(--dm-surface-2, #0f172a);
+        border-color: var(--dm-border, #334155);
+        color: var(--dm-text, #f1f5f9);
+    }
+
+    html.dark-mode .daire-page-btns button.active {
+        background: var(--dm-primary, #3b82f6);
+        border-color: var(--dm-primary, #3b82f6);
+        color: #fff;
+    }
+
+    @@media (max-width: 576px) {
+        .daire-hero {
+            padding: 16px;
+            border-radius: 16px;
+        }
+
+        .daire-borc-tutar {
+            font-size: 1.4rem;
+        }
+    }
+</style>
+
+<div class="daire-shell py-2">
+
+    @if (TempData["Basarili"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show rounded-3 small mb-3" role="alert">
+            <i class="bi bi-check-circle-fill me-1"></i>@TempData["Basarili"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+    @if (TempData["Hata"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show rounded-3 small mb-3" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-1"></i>@TempData["Hata"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    }
+
+    <!-- Üst Özet Kartı -->
+    <div class="daire-hero">
+        <div class="d-flex align-items-start justify-content-between flex-wrap gap-2">
+            <div>
+                <div class="small opacity-75 mb-1"><i class="bi bi-building me-1"></i>@ViewBag.BinaAdi</div>
+                <h4 class="fw-bold mb-1">@Session["AdSoyad"]</h4>
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="daire-hero-badge">
+                    <i class="bi @(dukkanMi ? "bi-shop" : "bi-house-door-fill")"></i>
+                    @(dukkanMi ? "Dükkan No:" : "Daire No:") @Session["DaireNo"]
+                </span>
+                <button type="button" class="btn btn-sm daire-pin-btn rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#pinModal">
+                    <i class="bi bi-key-fill me-1"></i>PIN Değiştir
+                </button>
             </div>
         </div>
-    </div>
-    <div class="col-md-6 col-sm-12">
-        <div class="card-body">
-            <h5 class="card-title">Ek Borçları</h5>
-            <div class="table-responsive">
-                <table class="table table-borderless table-striped table-warning table-hover datatable">
-                    <thead>
-                        <tr>
 
-                            <th scope="col">Dönem</th>
-                            <th scope="col">Tutar</th>
-
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @foreach (var item in ViewBag.OdenmeyenEkler)
-                        {
-
-                            <tr>
-
-                                <td>@item.EkAy - @item.EkYil</td>
-
-                                <td>@item.EkTutar.ToString("N2") @tl</td>
-                            </tr>
-
-                        }
-
-                    </tbody>
-                </table>
+        <div class="daire-borc-box">
+            <div>
+                <div class="small opacity-75">Toplam Güncel Borç</div>
+                <div class="daire-borc-tutar">@borc.ToString("N2") @tl</div>
             </div>
+            @if (borc <= 0)
+            {
+                <span class="badge bg-success px-3 py-2 rounded-pill fs-6">
+                    <i class="bi bi-check-circle-fill me-1"></i>Borcunuz Yok
+                </span>
+            }
+            else
+            {
+                <span class="badge bg-danger px-3 py-2 rounded-pill">
+                    <i class="bi bi-exclamation-circle-fill me-1"></i>@toplamBorcluAdet Açık Dönem
+                </span>
+            }
         </div>
     </div>
 
-</div>
+    <!-- Hızlı Sayaçlar -->
+    <div class="daire-stat-row">
+        <div class="daire-stat-card">
+            <div class="daire-stat-num text-danger">@odenmeyenAidatlar.Count</div>
+            <div class="daire-stat-lbl">Ödenmeyen Aidat</div>
+        </div>
+        <div class="daire-stat-card">
+            <div class="daire-stat-num text-warning">@odenmeyenEkler.Count</div>
+            <div class="daire-stat-lbl">Ödenmeyen Ek/Demirbaş</div>
+        </div>
+        <div class="daire-stat-card">
+            <div class="daire-stat-num text-success">@odenenMakbuzlar.Count</div>
+            <div class="daire-stat-lbl">Ödenen Makbuz</div>
+        </div>
+    </div>
 
-<hr />
+    <!-- Ödenmeyen Dönemler (PC'de 4 yan yana, mobilde alt alta) -->
+    <div class="daire-section-card">
+        <div class="daire-section-title">
+            <span><i class="bi bi-hourglass-split text-danger me-2"></i>Ödenmeyen Dönemler</span>
+            @if (toplamBorcluAdet > 0)
+            {
+                <span class="badge bg-danger-subtle text-danger rounded-pill">@toplamBorcluAdet adet</span>
+            }
+        </div>
 
-<h2> Ödenen Makbuzlar </h2>
-
-
-<div class="card-body">
-    <h5 class="card-title">Makbuz Listesi</h5>
-    <div class="table-responsive">
-        <table class="table table-borderless table-striped table-success table-hover datatable">
-            <thead>
-                <tr>
-
-                    <th scope="col"></th>
-                    <th scope="col">Makbuz No</th>
-                    <th scope="col">Tarih</th>
-                    <th scope="col">Tutar</th>
-
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var item in ViewBag.OdenenMakbuzlar)
+        @if (toplamBorcluAdet == 0)
+        {
+            <div class="text-center py-3 text-muted small">
+                <i class="bi bi-check2-circle fs-3 text-success d-block mb-1"></i>
+                Ödenmemiş dönem borcunuz bulunmamaktadır.
+            </div>
+        }
+        else
+        {
+            <div class="row g-2">
+                @foreach (var item in odenmeyenAidatlar)
                 {
-
-                    <tr>
-                        <td><a href="/Daire/Makbuz?MakbuzID=@item.MakbuzID" target="_blank" class="badge bg-success"><i class="bi bi-printer"></i>Yazdır</a></td>
-
-                        <td>@item.MakbuzNo</td>
-                        <td>@item.MakbuzTarihi.ToString("dd/MM/yyyy")</td>
-                        <td>@item.MabuzTutar.ToString("N2") @tl</td>
-                    </tr>
-
+                    <div class="col-12 col-sm-6 col-lg-3">
+                        <div class="donem-card aidat">
+                            <div class="d-flex align-items-center justify-content-between">
+                                <span class="badge bg-danger-subtle text-danger" style="font-size:0.7rem;">Aidat</span>
+                                <span class="fw-bold text-danger">@((item.AidatTutar ?? 0).ToString("N2")) @tl</span>
+                            </div>
+                            <div class="fw-bold">@item.AidatAy @item.AidatYil</div>
+                        </div>
+                    </div>
                 }
 
-            </tbody>
-        </table>
+                @foreach (var item in odenmeyenEkler)
+                {
+                    <div class="col-12 col-sm-6 col-lg-3">
+                        <div class="donem-card ek">
+                            <div class="d-flex align-items-center justify-content-between">
+                                <span class="badge bg-warning-subtle text-warning" style="font-size:0.7rem;">Demirbaş / Ek</span>
+                                <span class="fw-bold text-warning">@((item.EkTutar ?? 0).ToString("N2")) @tl</span>
+                            </div>
+                            <div class="fw-bold">@item.EkAy @item.EkYil</div>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    <!-- Ödenen Makbuzlar (Arama, Dönem & Tarih Filtresi, 4'lü Grid + Sayfalandırma) -->
+    <div class="daire-section-card">
+        <div class="daire-section-title">
+            <span><i class="bi bi-receipt-cutoff text-success me-2"></i>Ödenen Makbuzlar</span>
+            <span class="badge bg-success-subtle text-success rounded-pill" id="makbuzAdetRozet">@odenenMakbuzlar.Count adet</span>
+        </div>
+
+        @if (odenenMakbuzlar.Count == 0)
+        {
+            <div class="text-center py-3 text-muted small">
+                Henüz görüntülenecek makbuz bulunmuyor.
+            </div>
+        }
+        else
+        {
+            <!-- Arama & Filtre Araç Çubuğu -->
+            <div class="row g-2 mb-3 align-items-end">
+                <div class="col-12 col-md-4">
+                    <label class="form-label small text-muted mb-1">Ara (Makbuz No, Dönem, Tutar)</label>
+                    <input type="text" id="makbuzAra" class="form-control form-control-sm" placeholder="🔍 Örn: 1376 veya Kasım 2026..." />
+                </div>
+                <div class="col-12 col-sm-6 col-md-3">
+                    <label class="form-label small text-muted mb-1">Ödenen Dönem</label>
+                    <select id="makbuzDonemFiltre" class="form-select form-select-sm">
+                        <option value="">Tüm Dönemler</option>
+                        @foreach (var d in tumOdenenDonemler)
+                        {
+                            <option value="@d.ToLower()">@d</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-6 col-sm-3 col-md-2">
+                    <label class="form-label small text-muted mb-1">Başlangıç</label>
+                    <input type="date" id="makbuzBasTarih" class="form-control form-control-sm" />
+                </div>
+                <div class="col-6 col-sm-3 col-md-2">
+                    <label class="form-label small text-muted mb-1">Bitiş</label>
+                    <input type="date" id="makbuzBitTarih" class="form-control form-control-sm" />
+                </div>
+                <div class="col-12 col-md-1 d-grid">
+                    <button type="button" id="makbuzFiltreTemizle" class="btn btn-danger text-white btn-sm" title="Filtreleri Temizle">
+                        <i class="bi bi-x-lg"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="row g-2" id="makbuzGrid">
+                @foreach (var item in odenenMakbuzlar)
+                {
+                    var donemList = makbuzDonemleri.ContainsKey(item.MakbuzID) ? makbuzDonemleri[item.MakbuzID] : new List<string>();
+                    string donemBlob = string.Join(" | ", donemList).ToLower();
+                    string tarihIso = item.MakbuzTarihi.HasValue ? item.MakbuzTarihi.Value.ToString("yyyy-MM-dd") : "";
+                    string tarihGorunen = item.MakbuzTarihi.HasValue ? item.MakbuzTarihi.Value.ToString("dd.MM.yyyy") : "-";
+                    string aramaMetni = ((item.MakbuzNo?.ToString() ?? "") + " " + tarihGorunen + " " + ((item.MabuzTutar ?? 0).ToString("N2")) + " " + donemBlob).ToLower();
+
+                    <div class="col-12 col-sm-6 col-lg-3 makbuz-card-col"
+                         data-search="@aramaMetni"
+                         data-donemler="@donemBlob"
+                         data-tarih="@tarihIso">
+                        <div class="donem-card makbuz">
+                            <div>
+                                <div class="d-flex align-items-center justify-content-between mb-1">
+                                    <span class="fw-bold">Makbuz #@item.MakbuzNo</span>
+                                    <span class="small text-muted">@tarihGorunen</span>
+                                </div>
+                                <div class="fw-bold text-success fs-6 mb-2">
+                                    @((item.MabuzTutar ?? 0).ToString("N2")) @tl
+                                </div>
+                                @if (donemList.Count > 0)
+                                {
+                                    <div>
+                                        @foreach (var d in donemList)
+                                        {
+                                            <span class="donem-pill">@d</span>
+                                        }
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="d-flex gap-2 mt-2">
+                                <a href="/Daire/MakbuzGor?MakbuzID=@item.MakbuzID" class="btn btn-success makbuz-btn flex-grow-1">
+                                    <i class="bi bi-eye"></i>
+                                    <span>Makbuzu Aç</span>
+                                </a>
+                                <a href="/Daire/Makbuz?MakbuzID=@item.MakbuzID" target="_blank" class="btn btn-outline-danger btn-sm d-inline-flex align-items-center justify-content-center px-2" style="border-radius:9px;" title="PDF İndir / Yazdır">
+                                    <i class="bi bi-file-earmark-pdf-fill"></i>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <div id="makbuzBosMesaj" class="text-center py-4 text-muted small d-none">
+                <i class="bi bi-search fs-4 d-block mb-1"></i>
+                Filtre kriterlerinize uygun makbuz bulunamadı.
+            </div>
+
+            <!-- Sayfalandırma -->
+            <div class="daire-pagination">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="small text-muted" id="makbuzSayfaBilgi"></span>
+                    <select id="makbuzSayfaBoyutu" class="form-select form-select-sm" style="width:auto;">
+                        <option value="8" selected>8 / sayfa</option>
+                        <option value="12">12 / sayfa</option>
+                        <option value="24">24 / sayfa</option>
+                        <option value="9999">Tümü</option>
+                    </select>
+                </div>
+                <div class="daire-page-btns" id="makbuzSayfalar"></div>
+            </div>
+        }
+    </div>
+
+</div>
+
+<!-- PIN Değiştir Modalı -->
+<div class="modal fade" id="pinModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content rounded-4 border-0 shadow">
+            <div class="modal-header border-0 pb-0">
+                <h6 class="modal-title fw-bold"><i class="bi bi-key-fill text-primary me-1"></i>Giriş PIN Değiştir</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+            </div>
+            <form action="/Daire/PinGuncelle" method="post">
+                <div class="modal-body">
+                    <label class="form-label small text-muted">Yeni 4 Haneli PIN Kodu</label>
+                    <input type="text" name="yeniPin" class="form-control text-center fw-bold fs-5" maxlength="4" pattern="\d{4}" inputmode="numeric" placeholder="Örn: 1234" required oninput="this.value=this.value.replace(/\D/g,'').slice(0,4);" />
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="submit" class="btn btn-primary btn-sm px-3">Kaydet</button>
+                </div>
+            </form>
+        </div>
     </div>
 </div>
+
+<script>
+    $(function () {
+        var $cols = $('.makbuz-card-col');
+        if ($cols.length === 0) return;
+
+        var currentPage = 1;
+        var filtered = $cols.toArray();
+
+        function applyFilters() {
+            var q = ($('#makbuzAra').val() || '').toLowerCase().trim();
+            var donem = ($('#makbuzDonemFiltre').val() || '').toLowerCase().trim();
+            var bas = $('#makbuzBasTarih').val() || '';
+            var bit = $('#makbuzBitTarih').val() || '';
+
+            filtered = $cols.toArray().filter(function (el) {
+                var s = el.getAttribute('data-search') || '';
+                var d = el.getAttribute('data-donemler') || '';
+                var t = el.getAttribute('data-tarih') || '';
+
+                if (q && s.indexOf(q) === -1) return false;
+                if (donem && d.indexOf(donem) === -1) return false;
+                if (bas && (!t || t < bas)) return false;
+                if (bit && (!t || t > bit)) return false;
+                return true;
+            });
+
+            $('#makbuzAdetRozet').text(filtered.length + ' adet');
+            currentPage = 1;
+            renderPage();
+        }
+
+        function renderPage() {
+            var perPage = parseInt($('#makbuzSayfaBoyutu').val(), 10) || 8;
+            $cols.hide();
+
+            if (filtered.length === 0) {
+                $('#makbuzBosMesaj').removeClass('d-none');
+                $('#makbuzSayfaBilgi').text('0 kayıt');
+                $('#makbuzSayfalar').empty();
+                return;
+            }
+
+            $('#makbuzBosMesaj').addClass('d-none');
+            var totalPages = Math.ceil(filtered.length / perPage);
+            if (currentPage > totalPages) currentPage = totalPages;
+            if (currentPage < 1) currentPage = 1;
+
+            var start = (currentPage - 1) * perPage;
+            var end = Math.min(start + perPage, filtered.length);
+            for (var i = start; i < end; i++) {
+                $(filtered[i]).show();
+            }
+
+            $('#makbuzSayfaBilgi').text((start + 1) + '-' + end + ' / ' + filtered.length + ' makbuz');
+
+            var $pag = $('#makbuzSayfalar').empty();
+            if (totalPages > 1) {
+                var $prev = $('<button type="button">&laquo;</button>').prop('disabled', currentPage === 1).on('click', function () {
+                    currentPage--;
+                    renderPage();
+                });
+                $pag.append($prev);
+
+                var startP = Math.max(1, currentPage - 2);
+                var endP = Math.min(totalPages, startP + 4);
+                startP = Math.max(1, endP - 4);
+
+                for (var p = startP; p <= endP; p++) {
+                    (function (pg) {
+                        var $b = $('<button type="button">' + pg + '</button>');
+                        if (pg === currentPage) $b.addClass('active');
+                        $b.on('click', function () {
+                            currentPage = pg;
+                            renderPage();
+                        });
+                        $pag.append($b);
+                    })(p);
+                }
+
+                var $next = $('<button type="button">&raquo;</button>').prop('disabled', currentPage === totalPages).on('click', function () {
+                    currentPage++;
+                    renderPage();
+                });
+                $pag.append($next);
+            }
+        }
+
+        $('#makbuzAra').on('input', applyFilters);
+        $('#makbuzDonemFiltre, #makbuzBasTarih, #makbuzBitTarih').on('change', applyFilters);
+        $('#makbuzSayfaBoyutu').on('change', function () {
+            currentPage = 1;
+            renderPage();
+        });
+        $('#makbuzFiltreTemizle').on('click', function () {
+            $('#makbuzAra').val('');
+            $('#makbuzDonemFiltre').val('');
+            $('#makbuzBasTarih').val('');
+            $('#makbuzBitTarih').val('');
+            applyFilters();
+        });
+
+        renderPage();
+    });
+</script>

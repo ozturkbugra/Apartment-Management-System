@@ -34,6 +34,7 @@ namespace ApartmanAidatTakip.Controllers
             var binaadi = db.Binalars.Where(x => x.BinaID == binaid).FirstOrDefault();
 
             ViewBag.BinaAdi = binaadi.BinaAdi;
+            ViewBag.DukkanMi = b.DukkanMi;
             Session["BinaAdi"] = binaadi.BinaAdi;
             Session["BinaAdres"] = binaadi.Adres;
 
@@ -57,9 +58,29 @@ namespace ApartmanAidatTakip.Controllers
                 makbuzSorgu = makbuzSorgu.Where(x => x.MakbuzTarihi >= baslangic);
             }
 
-            ViewBag.OdenenMakbuzlar = makbuzSorgu
+            var odenenMakbuzlar = makbuzSorgu
                 .OrderByDescending(x => x.MakbuzNo)
                 .ToList();
+            ViewBag.OdenenMakbuzlar = odenenMakbuzlar;
+
+            var makbuzIdler = odenenMakbuzlar.Select(m => m.MakbuzID).ToList();
+            var satirlar = makbuzIdler.Count > 0
+                ? db.MakbuzSatirViews
+                    .Where(s => s.MakbuzSatirDurum == "A" && s.MakbuzID.HasValue && makbuzIdler.Contains(s.MakbuzID.Value))
+                    .ToList()
+                : new List<MakbuzSatirView>();
+
+            var makbuzDonemleri = satirlar
+                .GroupBy(s => s.MakbuzID.Value)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Select(s =>
+                    {
+                        string turEk = s.EkMiAidatMi == "E" ? " (Demirbaş)" : "";
+                        return ((s.AyAdi ?? "") + " " + (s.YilAdi?.ToString() ?? "")).Trim() + turEk;
+                    }).Distinct().ToList()
+                );
+            ViewBag.MakbuzDonemleri = makbuzDonemleri;
             // --- YENİ MANTIK BİTİŞİ ---
 
             ViewBag.OdenmeyenAidatlar = db.Aidats.Where(x => x.BinaID == binaid && x.DaireNo == b.DaireNo && x.Durum == "A").ToList();
@@ -210,29 +231,32 @@ namespace ApartmanAidatTakip.Controllers
             public string Adres { get; set; }
         }
 
-        public ActionResult Makbuz(int? MakbuzID)
+        public class DaireMakbuzViewModel
         {
-            if (Session["DaireID"] == null)
-            {
+            public int MakbuzID { get; set; }
+            public int MakbuzNo { get; set; }
+            public DateTime MakbuzTarihi { get; set; }
+            public string BinaAdi { get; set; }
+            public string BinaAdres { get; set; }
+            public int DaireNo { get; set; }
+            public bool DukkanMi { get; set; }
+            public string AdSoyad { get; set; }
+            public decimal Borc { get; set; }
+            public string BorcAciklama { get; set; }
+            public string OdenmeyenDonemler { get; set; }
+            public List<MakbuzSatirView> Satirlar { get; set; }
+        }
 
-                return RedirectToAction("Login", "Daire");
-            }
-          
+        private DaireMakbuzViewModel MakbuzVerisiHazirla(int? MakbuzID)
+        {
+            if (Session["DaireID"] == null) return null;
+
             int BinaID = Convert.ToInt32(Session["BinaID"]);
             int DaireID = Convert.ToInt32(Session["DaireID"]);
 
-
-            string adSoyad = Session["AdSoyad"].ToString();
-            string binaAdi = Session["BinaAdi"].ToString();
-            string binaAdres = Session["BinaAdres"].ToString();
-           
-
             var makbuz = db.Makbuzs.FirstOrDefault(x => x.MakbuzID == MakbuzID && x.BinaID == BinaID && x.DaireID == DaireID && x.Durum == "A");
-            var varmi = db.MakbuzSatirs.Where(x => x.BinaID == BinaID && x.MakbuzID == MakbuzID).FirstOrDefault();
-            if (MakbuzID == null || makbuz == null || varmi == null)
-            {
-                return RedirectToAction("Index", "Daire");
-            }
+            var varmi = db.MakbuzSatirs.FirstOrDefault(x => x.BinaID == BinaID && x.MakbuzID == MakbuzID);
+            if (MakbuzID == null || makbuz == null || varmi == null) return null;
 
             var aktifSakin = db.DaireSakinGecmisis
                 .Where(x => x.DaireID == DaireID && x.Durum == "A")
@@ -240,19 +264,84 @@ namespace ApartmanAidatTakip.Controllers
                 .FirstOrDefault();
             if (aktifSakin != null && makbuz.MakbuzTarihi.HasValue && makbuz.MakbuzTarihi.Value.Date < aktifSakin.BaslangicTarihi.Date)
             {
+                return null;
+            }
+
+            var daire = db.Dairelers.FirstOrDefault(x => x.DaireID == DaireID && x.BinaID == BinaID);
+            if (daire == null) return null;
+
+            var makbuzSatirList = db.MakbuzSatirViews
+                .Where(x => x.MakbuzID == MakbuzID && x.MakbuzSatirDurum == "A" && x.DaireNo == daire.DaireNo)
+                .ToList();
+
+            var trCulture = new System.Globalization.CultureInfo("tr-TR");
+            var odenmeyenParcalari = new List<string>();
+            var acikAidatlar = db.Aidats
+                .Where(x => x.Durum == "A" && x.DaireNo == daire.DaireNo && x.BinaID == BinaID)
+                .OrderBy(x => x.AidatYil).ToList();
+            foreach (var a in acikAidatlar)
+            {
+                odenmeyenParcalari.Add((a.AidatYil?.ToString() ?? "") + " - " + (a.AidatAy ?? "N/A") + " " + (a.AidatTutar ?? 0).ToString("#,##0.##", trCulture) + " TL");
+            }
+            var acikEkler = db.Eks
+                .Where(x => x.Durum == "A" && x.DaireNo == daire.DaireNo && x.BinaID == BinaID)
+                .OrderBy(x => x.EkYil).ToList();
+            foreach (var e in acikEkler)
+            {
+                odenmeyenParcalari.Add((e.EkYil?.ToString() ?? "") + " - " + (e.EkAy ?? "N/A") + " " + (e.EkTutar ?? 0).ToString("#,##0.##", trCulture) + " TL (Demirbaş)");
+            }
+
+            var borcaciklama = db.Notlars.FirstOrDefault(x => x.BinaID == BinaID);
+
+            return new DaireMakbuzViewModel
+            {
+                MakbuzID = makbuz.MakbuzID,
+                MakbuzNo = makbuz.MakbuzNo ?? 0,
+                MakbuzTarihi = makbuz.MakbuzTarihi ?? DateTime.Now,
+                BinaAdi = Session["BinaAdi"]?.ToString() ?? "",
+                BinaAdres = Session["BinaAdres"]?.ToString() ?? "",
+                DaireNo = daire.DaireNo ?? 0,
+                DukkanMi = daire.DukkanMi,
+                AdSoyad = daire.AdSoyad,
+                Borc = daire.Borc ?? 0m,
+                BorcAciklama = borcaciklama?.BorcAciklama,
+                OdenmeyenDonemler = string.Join(", ", odenmeyenParcalari),
+                Satirlar = makbuzSatirList
+            };
+        }
+
+        public ActionResult MakbuzGor(int? MakbuzID)
+        {
+            if (Session["DaireID"] == null)
+            {
+                return RedirectToAction("Login", "Daire");
+            }
+
+            var model = MakbuzVerisiHazirla(MakbuzID);
+            if (model == null)
+            {
                 return RedirectToAction("Index", "Daire");
             }
 
+            return View(model);
+        }
 
-
-            if (DaireID == 0)
+        public ActionResult Makbuz(int? MakbuzID)
+        {
+            if (Session["DaireID"] == null)
             {
-                var makbuzsorgu = db.Makbuzs.FirstOrDefault(x => x.BinaID == BinaID && x.MakbuzID == MakbuzID);
-                DaireID = Convert.ToInt32(makbuzsorgu.DaireID);
+                return RedirectToAction("Login", "Daire");
             }
-            var makbuzsorgu1 = db.Makbuzs.FirstOrDefault(x => x.BinaID == BinaID && x.MakbuzID == MakbuzID);
-            var daire = db.Dairelers.FirstOrDefault(x => x.DaireID == DaireID && x.BinaID == BinaID);
-            var makbuzSatirList = db.MakbuzSatirViews.Where(x => x.MakbuzID == MakbuzID && x.MakbuzSatirDurum == "A" && x.DaireNo == daire.DaireNo).ToList();
+
+            var model = MakbuzVerisiHazirla(MakbuzID);
+            if (model == null)
+            {
+                return RedirectToAction("Index", "Daire");
+            }
+
+            string binaAdi = model.BinaAdi;
+            string binaAdres = model.BinaAdres;
+            var makbuzSatirList = model.Satirlar;
 
             MemoryStream workStream = new MemoryStream();
             Document document = new Document();
@@ -300,8 +389,8 @@ namespace ApartmanAidatTakip.Controllers
             receiptInfoCell.Border = PdfPCell.NO_BORDER;
             receiptInfoCell.PaddingTop = -20f; // Yukarıya yaklaştır
             receiptInfoCell.VerticalAlignment = Element.ALIGN_TOP;
-            receiptInfoCell.AddElement(new Paragraph("Makbuz Tarih: " + DateTime.Now.ToString("dd/MM/yyyy"), subTitleFont));
-            receiptInfoCell.AddElement(new Paragraph("Makbuz No: " + makbuzsorgu1.MakbuzNo, subTitleFont));
+            receiptInfoCell.AddElement(new Paragraph("Makbuz Tarih: " + model.MakbuzTarihi.ToString("dd/MM/yyyy"), subTitleFont));
+            receiptInfoCell.AddElement(new Paragraph("Makbuz No: " + model.MakbuzNo, subTitleFont));
             receiptInfoCell.HorizontalAlignment = Element.ALIGN_RIGHT;
             headerTable.AddCell(receiptInfoCell);
 
@@ -314,10 +403,16 @@ namespace ApartmanAidatTakip.Controllers
             title.SpacingBefore = -20f; // Negatif boşluk ile yukarı çekiyoruz
             document.Add(title);
 
+            Font manuelNotFont = new Font(bfArialTurkish, 9, Font.UNDERLINE);
+            Paragraph manuelNot = new Paragraph("Bu makbuz daire panelinden daire sakini tarafından manuel alınmıştır.", manuelNotFont);
+            manuelNot.Alignment = Element.ALIGN_CENTER;
+            manuelNot.SpacingBefore = 3f;
+            document.Add(manuelNot);
+
             // Adding table for the receipt content
             PdfPTable table = new PdfPTable(5); // Add an extra column for row numbers
             table.WidthPercentage = 100;
-            table.SpacingBefore = 20f;
+            table.SpacingBefore = 14f;
             table.SpacingAfter = 20f;
 
             // Table headers
@@ -366,24 +461,7 @@ namespace ApartmanAidatTakip.Controllers
             document.Add(table);
 
             var trCulture = new System.Globalization.CultureInfo("tr-TR");
-
-            // Ödenmeyen (açık) dönemleri "Yıl- Ay Tutar TL" biçiminde yan yana topla (demirbaş ise parantezle belirt)
-            var odenmeyenParcalari = new List<string>();
-            var acikAidatlar = db.Aidats
-                .Where(x => x.Durum == "A" && x.DaireNo == daire.DaireNo && x.BinaID == BinaID)
-                .OrderBy(x => x.AidatYil).ToList();
-            foreach (var a in acikAidatlar)
-            {
-                odenmeyenParcalari.Add((a.AidatYil?.ToString() ?? "") + " - " + (a.AidatAy ?? "N/A") + " " + (a.AidatTutar ?? 0).ToString("#,##0.##", trCulture) + " TL");
-            }
-            var acikEkler = db.Eks
-                .Where(x => x.Durum == "A" && x.DaireNo == daire.DaireNo && x.BinaID == BinaID)
-                .OrderBy(x => x.EkYil).ToList();
-            foreach (var e in acikEkler)
-            {
-                odenmeyenParcalari.Add((e.EkYil?.ToString() ?? "") + " - " + (e.EkAy ?? "N/A") + " " + (e.EkTutar ?? 0).ToString("#,##0.##", trCulture) + " TL (Demirbaş)");
-            }
-            string odenmeyenDonemler = string.Join(", ", odenmeyenParcalari);
+            string odenmeyenDonemler = model.OdenmeyenDonemler;
 
             // Üst blok: sol tarafta daire bilgileri, sağ köşede KAŞE - İMZA
             PdfPTable debtorTable = new PdfPTable(2);
@@ -394,21 +472,18 @@ namespace ApartmanAidatTakip.Controllers
             PdfPCell debtorInfoCellLeft = new PdfPCell();
             debtorInfoCellLeft.Border = PdfPCell.NO_BORDER;
             debtorInfoCellLeft.VerticalAlignment = Element.ALIGN_MIDDLE;
-            debtorInfoCellLeft.AddElement(new Paragraph("Bu makbuz daire panelinden daire sakini tarafından manuel alınmıştır!", subTitleFont));
-            debtorInfoCellLeft.AddElement(new Paragraph("Daire No: " + daire.DaireNo, subTitleFont));
-            debtorInfoCellLeft.AddElement(new Paragraph("Ad Soyad: " + daire.AdSoyad, subTitleFont));
-            debtorInfoCellLeft.AddElement(new Paragraph("Toplam Borç: " + (daire.Borc ?? 0).ToString("#,##0.##", trCulture) + " TL", subTitleFont));
+            debtorInfoCellLeft.AddElement(new Paragraph((model.DukkanMi ? "Dükkan No: " : "Daire No: ") + model.DaireNo, subTitleFont));
+            debtorInfoCellLeft.AddElement(new Paragraph("Ad Soyad: " + model.AdSoyad, subTitleFont));
+            debtorInfoCellLeft.AddElement(new Paragraph("Toplam Borç: " + model.Borc.ToString("#,##0.##", trCulture) + " TL", subTitleFont));
 
-            if (daire.Borc > 0)
+            if (model.Borc > 0)
             {
-                var borcaciklama = db.Notlars.Where(x => x.BinaID == BinaID).FirstOrDefault();
-
                 debtorInfoCellLeft.AddElement(new Paragraph("NOT: Lütfen borcunuzu zamanında ödeyiniz.",
                                         new Font(bfArialTurkish, 12, Font.ITALIC, BaseColor.BLACK)));
 
-                if (borcaciklama != null)
+                if (!string.IsNullOrEmpty(model.BorcAciklama))
                 {
-                    debtorInfoCellLeft.AddElement(new Paragraph(borcaciklama.BorcAciklama,
+                    debtorInfoCellLeft.AddElement(new Paragraph(model.BorcAciklama,
                                         new Font(bfArialTurkish, 12, Font.ITALIC, BaseColor.BLACK)));
                 }
             }
@@ -430,11 +505,18 @@ namespace ApartmanAidatTakip.Controllers
                                 new Font(bfArialTurkish, 12, Font.BOLD, BaseColor.BLACK));
             kaşeImzaParagraph.Alignment = Element.ALIGN_RIGHT;
             kaşeImzaCell.AddElement(kaşeImzaParagraph);
+
+            Paragraph imzalanmistirParagraph = new Paragraph("İmzalanmıştır",
+                                new Font(bfArialTurkish, 9, Font.ITALIC, BaseColor.DARK_GRAY));
+            imzalanmistirParagraph.Alignment = Element.ALIGN_RIGHT;
+            imzalanmistirParagraph.SpacingBefore = 0f;
+            kaşeImzaCell.AddElement(imzalanmistirParagraph);
+
             debtorTable.AddCell(kaşeImzaCell);
 
             document.Add(debtorTable);
 
-            // Ödenmeyen Dönemler: en altta, tam genişlik, küçük punto
+            // Ödenmeyen Dönemler: VUK notunun hemen üstünde, tam genişlik, küçük punto
             if (!string.IsNullOrEmpty(odenmeyenDonemler))
             {
                 Font odenmeyenFont = new Font(bfArialTurkish, 9, Font.UNDERLINE);
@@ -443,9 +525,11 @@ namespace ApartmanAidatTakip.Controllers
                 document.Add(odenmeyenParagraph);
             }
 
-
-            // Add reminder if debt is greater than 0
-
+            Font vukFont = new Font(bfArialTurkish, 8, Font.NORMAL);
+            Paragraph vukNotu = new Paragraph("Bu belge 213 sayılı Vergi Usul Kanunu hükümlerine tabi değildir. Sadece apartman içi kayıtların tutulması amacıyla düzenlenmiştir.", vukFont);
+            vukNotu.SpacingBefore = 10f;
+            vukNotu.Alignment = Element.ALIGN_CENTER;
+            document.Add(vukNotu);
 
             document.Close();
 
@@ -453,10 +537,52 @@ namespace ApartmanAidatTakip.Controllers
             workStream.Write(byteInfo, 0, byteInfo.Length);
             workStream.Position = 0;
 
-            string makbuzadi = daire.DaireNo.ToString() + " No'lu Dairenin Makbuzu";
+            string makbuzadi = model.DaireNo.ToString() + " No'lu Dairenin Makbuzu";
 
             Response.AppendHeader("Content-Disposition", "inline; filename=" + makbuzadi + ".pdf");
             return File(workStream, "application/pdf");
+        }
+
+        public ActionResult PinDegistir()
+        {
+            if (Session["DaireID"] == null)
+            {
+                return RedirectToAction("Login", "Daire");
+            }
+
+            int daireId = Convert.ToInt32(Session["DaireID"]);
+            var daire = db.Dairelers.FirstOrDefault(x => x.DaireID == daireId);
+            ViewBag.MevcutPin = daire?.GirisKodu;
+            ViewBag.BinaAdi = Session["BinaAdi"]?.ToString() ?? "";
+            return View();
+        }
+
+        [HttpPost]
+        public ActionResult PinGuncelle(string yeniPin, string donus = null)
+        {
+            if (Session["DaireID"] == null)
+            {
+                return RedirectToAction("Login", "Daire");
+            }
+
+            string hedefAction = string.Equals(donus, "sayfa", StringComparison.OrdinalIgnoreCase) ? "PinDegistir" : "Index";
+            string temizPin = (yeniPin ?? "").Trim();
+            if (!System.Text.RegularExpressions.Regex.IsMatch(temizPin, @"^\d{4}$"))
+            {
+                TempData["Hata"] = "PIN kodu 4 haneli rakamlardan oluşmalıdır (Örn: 1234).";
+                return RedirectToAction(hedefAction, "Daire");
+            }
+
+            int daireId = Convert.ToInt32(Session["DaireID"]);
+            var daire = db.Dairelers.FirstOrDefault(x => x.DaireID == daireId);
+            if (daire != null)
+            {
+                daire.GirisKodu = temizPin;
+                db.SaveChanges();
+                TempData["Basarili"] = "Giriş PIN kodunuz güncellendi: " + temizPin;
+            }
+
+            return RedirectToAction(hedefAction, "Daire");
         }
 
         public ActionResult Logout()
