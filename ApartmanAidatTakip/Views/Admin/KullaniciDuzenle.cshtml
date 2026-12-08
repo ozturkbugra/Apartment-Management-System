@@ -4,6 +4,11 @@
 
     var k = ViewBag.b as ApartmanAidatTakip.Models.Kullanicilar;
     var binalar = ViewBag.Binalar as List<ApartmanAidatTakip.Models.Binalar> ?? new List<ApartmanAidatTakip.Models.Binalar>();
+    var yetkiliBinaIdler = ViewBag.YetkiliBinaIDler as List<int> ?? new List<int>();
+    if (yetkiliBinaIdler.Count == 0 && k != null && k.BinaID.HasValue)
+    {
+        yetkiliBinaIdler.Add(k.BinaID.Value);
+    }
 }
 
 <div class="admin-page-header">
@@ -48,13 +53,14 @@
                             <input type="text" name="Telefon" placeholder="05XX XXX XX XX" id="Telefon" class="form-control rounded-3 telefon-mask" maxlength="14" inputmode="numeric" value="@(k != null && !string.IsNullOrWhiteSpace(k.Telefon) ? ApartmanAidatTakip.Helpers.TelefonHelper.Formatla(k.Telefon) : "")" />
                         </div>
                         <div class="col-md-6">
-                            <label for="BinaID" class="form-label small fw-semibold">Bina Adı</label>
-                            <select name="BinaID" id="BinaID" class="form-select rounded-3">
+                            <label for="BinaID" class="form-label small fw-semibold">Yetkili Binalar</label>
+                            <select name="BinaIDler" id="BinaID" class="form-select rounded-3" multiple="multiple">
                                 @foreach (var item in binalar)
                                 {
-                                    <option value="@item.BinaID" @(k != null && item.BinaID == k.BinaID ? "selected" : "")>@item.BinaAdi</option>
+                                    <option value="@item.BinaID" @(yetkiliBinaIdler.Contains(item.BinaID) ? "selected" : "")>@item.BinaAdi</option>
                                 }
                             </select>
+                            <div class="form-text small">Birden fazla bina seçebilirsiniz.</div>
                         </div>
                     </div>
 

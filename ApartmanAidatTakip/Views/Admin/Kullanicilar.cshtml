@@ -5,6 +5,7 @@
 
     var kullanicilar = ViewBag.Kullanicilar as List<KullanicilarView> ?? new List<KullanicilarView>();
     var binalar = ViewBag.Binalar as List<Binalar> ?? new List<Binalar>();
+    var binaSayilari = ViewBag.KullaniciBinaSayilari as Dictionary<int, int> ?? new Dictionary<int, int>();
 }
 
 <div class="admin-page-header">
@@ -97,7 +98,16 @@ else
                         <div class="bina-meta-grid">
                             <div class="bina-meta-item">
                                 <div class="bina-meta-label">Bina</div>
-                                <div class="bina-meta-val" title="@item.BinaAdi">@(string.IsNullOrWhiteSpace(item.BinaAdi) ? "-" : item.BinaAdi)</div>
+                                @{
+                                    int ekBina = binaSayilari.ContainsKey(item.KullaniciID) ? Math.Max(0, binaSayilari[item.KullaniciID] - 1) : 0;
+                                }
+                                <div class="bina-meta-val" title="@item.BinaAdi">
+                                    @(string.IsNullOrWhiteSpace(item.BinaAdi) ? "-" : item.BinaAdi)
+                                    @if (ekBina > 0)
+                                    {
+                                        <span class="badge bg-primary-subtle text-primary ms-1">+@ekBina bina</span>
+                                    }
+                                </div>
                             </div>
                             <div class="bina-meta-item">
                                 <div class="bina-meta-label">Telefon</div>
@@ -141,7 +151,16 @@ else
                         <tr class="user-item" data-search="@searchBlob">
                             <td class="fw-semibold">@(string.IsNullOrWhiteSpace(item.AdSoyad) ? "-" : item.AdSoyad)</td>
                             <td class="text-muted">@@@item.KullaniciAdi</td>
-                            <td>@(string.IsNullOrWhiteSpace(item.BinaAdi) ? "-" : item.BinaAdi)</td>
+                            <td>
+                                @(string.IsNullOrWhiteSpace(item.BinaAdi) ? "-" : item.BinaAdi)
+                                @{
+                                    int tblEkBina = binaSayilari.ContainsKey(item.KullaniciID) ? Math.Max(0, binaSayilari[item.KullaniciID] - 1) : 0;
+                                }
+                                @if (tblEkBina > 0)
+                                {
+                                    <span class="badge bg-primary-subtle text-primary ms-1">+@tblEkBina</span>
+                                }
+                            </td>
                             <td>@ApartmanAidatTakip.Helpers.TelefonHelper.Formatla(item.Telefon)</td>
                             <td>
                                 <span class="role-badge @(isAdmin ? "role-admin" : "role-user")">
@@ -197,13 +216,14 @@ else
                         <input type="text" name="Telefon" placeholder="05XX XXX XX XX" id="Telefon" class="form-control rounded-3 telefon-mask" maxlength="14" inputmode="numeric" />
                     </div>
                     <div class="mb-2">
-                        <label class="form-label small fw-semibold">Bina Seçiniz</label>
-                        <select class="form-select rounded-3" name="BinaID" id="ekleBinaID">
+                        <label class="form-label small fw-semibold">Bina(lar) Seçiniz</label>
+                        <select class="form-select rounded-3" name="BinaIDler" id="ekleBinaID" multiple="multiple">
                             @foreach (var item in binalar)
                             {
                                 <option value="@item.BinaID">@item.BinaKullaniciAdi</option>
                             }
                         </select>
+                        <div class="form-text small">Birden fazla bina seçebilirsiniz; ilk seçilen varsayılan bina olur.</div>
                     </div>
                     <div class="mb-1">
                         <label class="form-label small fw-semibold">Yetki</label>

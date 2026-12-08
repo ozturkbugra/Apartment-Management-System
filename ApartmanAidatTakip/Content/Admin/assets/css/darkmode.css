@@ -321,11 +321,44 @@ html.dark-mode .battery-shell::after {
 
 /* Select2 (koyu) */
 html.dark-mode .select2-container--default .select2-selection--single,
+html.dark-mode .select2-container--default .select2-selection--multiple,
 html.dark-mode .select2-dropdown,
 html.dark-mode .select2-search__field {
     background-color: var(--dm-surface-2) !important;
     border-color: var(--dm-border) !important;
     color: var(--dm-text) !important;
+}
+html.dark-mode .select2-container--default .select2-selection--multiple {
+    border-radius: 0.5rem !important;
+    min-height: 38px !important;
+    padding: 2px 6px !important;
+}
+html.dark-mode .select2-container--default.select2-container--focus .select2-selection--multiple {
+    border-color: var(--dm-primary) !important;
+}
+html.dark-mode .select2-container--default .select2-selection--multiple .select2-selection__choice {
+    background-color: rgba(59, 130, 246, 0.2) !important;
+    border: 1px solid rgba(96, 165, 250, 0.45) !important;
+    color: #e2e8f0 !important;
+    border-radius: 6px !important;
+    padding: 2px 8px !important;
+    margin-top: 4px !important;
+    font-size: 0.82rem !important;
+}
+html.dark-mode .select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
+    color: #93c5fd !important;
+    margin-right: 5px !important;
+}
+html.dark-mode .select2-container--default .select2-selection--multiple .select2-selection__choice__remove:hover {
+    color: #fff !important;
+}
+html.dark-mode .select2-container--default .select2-search--inline .select2-search__field {
+    background: transparent !important;
+    border: 0 !important;
+    color: var(--dm-text) !important;
+}
+html.dark-mode .form-text {
+    color: var(--dm-muted) !important;
 }
 html.dark-mode .select2-container--default .select2-selection--single .select2-selection__rendered {
     color: var(--dm-text) !important;

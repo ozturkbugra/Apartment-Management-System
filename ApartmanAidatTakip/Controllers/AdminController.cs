@@ -463,13 +463,26 @@ namespace ApartmanAidatTakip.Controllers
             ViewBag.Binalar = db.Binalars.Where(x => x.Durum == "A" && x.SozlesmeBitisTarihi >= Tarih).ToList();
             if (BinaID == null)
             {
-                ViewBag.Kullanicilar = db.KullanicilarViews.Where(x=> x.KullaniciDurumu == "A" && x.BinaDurumu == "A" && x.SozlesmeBitisTarihi >= Tarih).ToList();
+                ViewBag.Kullanicilar = db.KullanicilarViews.Where(x => x.KullaniciDurumu == "A" && x.BinaDurumu == "A" && x.SozlesmeBitisTarihi >= Tarih).ToList();
             }
             else
             {
-                ViewBag.Kullanicilar = db.KullanicilarViews.Where(x => x.BinaID == BinaID && x.KullaniciDurumu == "A").ToList();
+                var binaKullaniciIdler = db.KullaniciBinalars
+                    .Where(kb => kb.BinaID == BinaID.Value && kb.Durum == "A")
+                    .Select(kb => kb.KullaniciID)
+                    .ToList();
+                ViewBag.Kullanicilar = db.KullanicilarViews
+                    .Where(x => x.KullaniciDurumu == "A" && (x.BinaID == BinaID || binaKullaniciIdler.Contains(x.KullaniciID)))
+                    .ToList();
             }
-            
+
+            ViewBag.KullaniciBinaSayilari = (from kb in db.KullaniciBinalars
+                                             join b in db.Binalars on kb.BinaID equals b.BinaID
+                                             where kb.Durum == "A" && b.Durum == "A" && b.SozlesmeBitisTarihi >= Tarih
+                                             group kb by kb.KullaniciID into g
+                                             select new { KullaniciID = g.Key, Sayi = g.Count() })
+                                             .ToDictionary(x => x.KullaniciID, x => x.Sayi);
+
             return View();
         }
 
@@ -489,13 +502,19 @@ namespace ApartmanAidatTakip.Controllers
             return Json(new { musait = !varMi }, JsonRequestBehavior.AllowGet);
         }
 
-        public ActionResult KullaniciEkle(Kullanicilar kullanicilar)
+        public ActionResult KullaniciEkle(Kullanicilar kullanicilar, int[] BinaIDler)
         {
             string temizAd = (kullanicilar.KullaniciAdi ?? "").Trim();
+            var secilenBinalar = (BinaIDler ?? new int[0]).Distinct().ToList();
+            if (secilenBinalar.Count == 0 && kullanicilar.BinaID.HasValue)
+            {
+                secilenBinalar.Add(kullanicilar.BinaID.Value);
+            }
+
             if (string.IsNullOrEmpty(temizAd))
             {
                 TempData["Hata"] = "Kullanıcı adı boş olamaz!";
-                return RedirectToAction("Kullanicilar", "Admin", new { BinaID = kullanicilar.BinaID });
+                return RedirectToAction("Kullanicilar", "Admin", new { BinaID = secilenBinalar.FirstOrDefault() });
             }
 
             kullanicilar.KullaniciAdi = temizAd;
@@ -508,21 +527,29 @@ namespace ApartmanAidatTakip.Controllers
                 if (kullanicilar.Yetki == "1")
                 {
                     kullanicilar.BinaID = null;
+                    secilenBinalar.Clear();
+                }
+                else
+                {
+                    kullanicilar.BinaID = secilenBinalar.Count > 0 ? (int?)secilenBinalar[0] : null;
                 }
                 kullanicilar.Parola = Crypto.Hash(Sifre, "MD5");
                 db.Kullanicilars.Add(kullanicilar);
                 db.SaveChanges();
 
-                if (kullanicilar.BinaID.HasValue)
+                for (int i = 0; i < secilenBinalar.Count; i++)
                 {
                     db.KullaniciBinalars.Add(new KullaniciBinalar
                     {
                         KullaniciID = kullanicilar.KullaniciID,
-                        BinaID = kullanicilar.BinaID.Value,
-                        VarsayilanMi = true,
+                        BinaID = secilenBinalar[i],
+                        VarsayilanMi = (i == 0),
                         Durum = "A",
                         KayitTarihi = DateTime.Now
                     });
+                }
+                if (secilenBinalar.Count > 0)
+                {
                     db.SaveChanges();
                 }
 
@@ -550,6 +577,11 @@ namespace ApartmanAidatTakip.Controllers
             DateTime Tarih = DateTime.Now.Date;
             ViewBag.Binalar = db.Binalars.Where(x => x.Durum == "A" && x.SozlesmeBitisTarihi >= Tarih).ToList();
             ViewBag.b = db.Kullanicilars.Where(x => x.KullaniciID == id).FirstOrDefault();
+            ViewBag.YetkiliBinaIDler = db.KullaniciBinalars
+                .Where(kb => kb.KullaniciID == id && kb.Durum == "A")
+                .OrderByDescending(kb => kb.VarsayilanMi)
+                .Select(kb => kb.BinaID)
+                .ToList();
             ViewBag.IkiAdimAktif = db.Database.SqlQuery<bool>(
                 "SELECT ISNULL(TwoFactorEnabled, 0) FROM Kullanicilar WHERE KullaniciID = @p0", id).FirstOrDefault();
             return View();
@@ -601,7 +633,7 @@ namespace ApartmanAidatTakip.Controllers
         }
 
         [HttpPost]
-        public ActionResult KullaniciDuzenle(int KullaniciID, Kullanicilar kullanicilar)
+        public ActionResult KullaniciDuzenle(int KullaniciID, Kullanicilar kullanicilar, int[] BinaIDler)
         {
             var eskikullanici = db.Kullanicilars.Where(x => x.KullaniciID == KullaniciID).FirstOrDefault();
             string temizAd = (kullanicilar.KullaniciAdi ?? "").Trim();
@@ -616,25 +648,49 @@ namespace ApartmanAidatTakip.Controllers
 
             if (kullanicivarmi == null)
             {
+                var secilenBinalar = (BinaIDler ?? new int[0]).Distinct().ToList();
+                if (secilenBinalar.Count == 0 && kullanicilar.BinaID.HasValue)
+                {
+                    secilenBinalar.Add(kullanicilar.BinaID.Value);
+                }
+
                 eskikullanici.KullaniciAdi = temizAd;
-                eskikullanici.BinaID = kullanicilar.BinaID;
                 eskikullanici.AdSoyad = kullanicilar.AdSoyad;
                 eskikullanici.Telefon = ApartmanAidatTakip.Helpers.TelefonHelper.Normalize10Hane(kullanicilar.Telefon);
 
-                if (kullanicilar.BinaID.HasValue)
+                if (eskikullanici.Yetki != "1")
                 {
-                    bool binaKaydiVar = db.KullaniciBinalars.Any(kb =>
-                        kb.KullaniciID == eskikullanici.KullaniciID && kb.BinaID == kullanicilar.BinaID.Value);
-                    if (!binaKaydiVar)
+                    eskikullanici.BinaID = secilenBinalar.Count > 0 ? (int?)secilenBinalar[0] : null;
+                    int? varsayilanBinaId = secilenBinalar.Count > 0 ? (int?)secilenBinalar[0] : null;
+
+                    var mevcutKayitlar = db.KullaniciBinalars.Where(kb => kb.KullaniciID == eskikullanici.KullaniciID).ToList();
+                    foreach (var kayit in mevcutKayitlar)
                     {
-                        db.KullaniciBinalars.Add(new KullaniciBinalar
+                        if (secilenBinalar.Contains(kayit.BinaID))
                         {
-                            KullaniciID = eskikullanici.KullaniciID,
-                            BinaID = kullanicilar.BinaID.Value,
-                            VarsayilanMi = !db.KullaniciBinalars.Any(kb => kb.KullaniciID == eskikullanici.KullaniciID && kb.Durum == "A"),
-                            Durum = "A",
-                            KayitTarihi = DateTime.Now
-                        });
+                            kayit.Durum = "A";
+                            kayit.VarsayilanMi = (varsayilanBinaId.HasValue && kayit.BinaID == varsayilanBinaId.Value);
+                        }
+                        else
+                        {
+                            kayit.Durum = "P";
+                            kayit.VarsayilanMi = false;
+                        }
+                    }
+
+                    foreach (int binaId in secilenBinalar)
+                    {
+                        if (!mevcutKayitlar.Any(kb => kb.BinaID == binaId))
+                        {
+                            db.KullaniciBinalars.Add(new KullaniciBinalar
+                            {
+                                KullaniciID = eskikullanici.KullaniciID,
+                                BinaID = binaId,
+                                VarsayilanMi = (varsayilanBinaId.HasValue && binaId == varsayilanBinaId.Value),
+                                Durum = "A",
+                                KayitTarihi = DateTime.Now
+                            });
+                        }
                     }
                 }
 
@@ -647,7 +703,7 @@ namespace ApartmanAidatTakip.Controllers
             }
 
 
-            return RedirectToAction("Kullanicilar", "Admin",new { BinaID=kullanicilar.BinaID });
+            return RedirectToAction("Kullanicilar", "Admin", new { BinaID = eskikullanici.BinaID });
         }
 
 
