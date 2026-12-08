@@ -55,5 +55,7 @@ namespace ApartmanAidatTakip.Models
         public virtual DbSet<AidatTanim> AidatTanims { get; set; }
         public virtual DbSet<PesinOdemelerView> PesinOdemelerViews { get; set; }
         public virtual DbSet<DigerDaireSakinleri> DigerDaireSakinleris { get; set; }
+        public virtual DbSet<KullaniciBinalar> KullaniciBinalars { get; set; }
+        public virtual DbSet<DaireSakinGecmisi> DaireSakinGecmisis { get; set; }
     }
 }

@@ -473,31 +473,67 @@ namespace ApartmanAidatTakip.Controllers
             return View();
         }
 
+        [HttpGet]
+        public JsonResult KullaniciAdiKontrol(string kullaniciAdi, int? haricKullaniciId)
+        {
+            string temizAd = (kullaniciAdi ?? "").Trim();
+            if (string.IsNullOrEmpty(temizAd))
+            {
+                return Json(new { musait = false }, JsonRequestBehavior.AllowGet);
+            }
+
+            bool varMi = db.Kullanicilars.Any(x =>
+                x.KullaniciAdi.ToLower() == temizAd.ToLower() &&
+                (!haricKullaniciId.HasValue || x.KullaniciID != haricKullaniciId.Value));
+
+            return Json(new { musait = !varMi }, JsonRequestBehavior.AllowGet);
+        }
+
         public ActionResult KullaniciEkle(Kullanicilar kullanicilar)
         {
-            var kullanicivarmi = db.Kullanicilars.Where(x => x.KullaniciAdi == kullanicilar.KullaniciAdi && x.BinaID == kullanicilar.BinaID).FirstOrDefault();
-            if(kullanicivarmi == null)
+            string temizAd = (kullanicilar.KullaniciAdi ?? "").Trim();
+            if (string.IsNullOrEmpty(temizAd))
+            {
+                TempData["Hata"] = "Kullanıcı adı boş olamaz!";
+                return RedirectToAction("Kullanicilar", "Admin", new { BinaID = kullanicilar.BinaID });
+            }
+
+            kullanicilar.KullaniciAdi = temizAd;
+            kullanicilar.Telefon = ApartmanAidatTakip.Helpers.TelefonHelper.Normalize10Hane(kullanicilar.Telefon);
+            var kullanicivarmi = db.Kullanicilars.FirstOrDefault(x => x.KullaniciAdi.ToLower() == temizAd.ToLower());
+            if (kullanicivarmi == null)
             {
                 string Sifre = "123456";
                 kullanicilar.Durum = "A";
-                if(kullanicilar.Yetki == "1")
+                if (kullanicilar.Yetki == "1")
                 {
                     kullanicilar.BinaID = null;
                 }
                 kullanicilar.Parola = Crypto.Hash(Sifre, "MD5");
                 db.Kullanicilars.Add(kullanicilar);
                 db.SaveChanges();
-                TempData["Basarili"] = "Kullanıcı Ekleme İşlemi Başarılı.";
 
+                if (kullanicilar.BinaID.HasValue)
+                {
+                    db.KullaniciBinalars.Add(new KullaniciBinalar
+                    {
+                        KullaniciID = kullanicilar.KullaniciID,
+                        BinaID = kullanicilar.BinaID.Value,
+                        VarsayilanMi = true,
+                        Durum = "A",
+                        KayitTarihi = DateTime.Now
+                    });
+                    db.SaveChanges();
+                }
+
+                TempData["Basarili"] = "Kullanıcı Ekleme İşlemi Başarılı.";
             }
             else
             {
-                TempData["Hata"] = "Bu Kullanıcı Zaten Kayıtlı!";
-
+                TempData["Hata"] = "Bu kullanıcı adı zaten kayıtlı!";
             }
 
-
-            return RedirectToAction("Kullanicilar","Admin", new { BinaID = kullanicilar.BinaID });
+            return RedirectToAction("Kullanicilar", "Admin", new { BinaID = kullanicilar.BinaID });
         }
 
         public ActionResult KullaniciSil(int id)
@@ -568,21 +604,46 @@ namespace ApartmanAidatTakip.Controllers
         public ActionResult KullaniciDuzenle(int KullaniciID, Kullanicilar kullanicilar)
         {
             var eskikullanici = db.Kullanicilars.Where(x => x.KullaniciID == KullaniciID).FirstOrDefault();
-            var kullanicivarmi = db.Kullanicilars.Where(x => x.KullaniciAdi == kullanicilar.KullaniciAdi && x.KullaniciID != kullanicilar.KullaniciID).FirstOrDefault();
+            string temizAd = (kullanicilar.KullaniciAdi ?? "").Trim();
+            if (string.IsNullOrEmpty(temizAd))
+            {
+                TempData["Hata"] = "Kullanıcı adı boş olamaz!";
+                return RedirectToAction("KullaniciDuzenle", "Admin", new { id = KullaniciID });
+            }
+
+            var kullanicivarmi = db.Kullanicilars.FirstOrDefault(x =>
+                x.KullaniciAdi.ToLower() == temizAd.ToLower() && x.KullaniciID != kullanicilar.KullaniciID);
 
             if (kullanicivarmi == null)
             {
-                eskikullanici.KullaniciAdi = kullanicilar.KullaniciAdi;
+                eskikullanici.KullaniciAdi = temizAd;
                 eskikullanici.BinaID = kullanicilar.BinaID;
                 eskikullanici.AdSoyad = kullanicilar.AdSoyad;
-                eskikullanici.Telefon = kullanicilar.Telefon;
-                
+                eskikullanici.Telefon = ApartmanAidatTakip.Helpers.TelefonHelper.Normalize10Hane(kullanicilar.Telefon);
+
+                if (kullanicilar.BinaID.HasValue)
+                {
+                    bool binaKaydiVar = db.KullaniciBinalars.Any(kb =>
+                        kb.KullaniciID == eskikullanici.KullaniciID && kb.BinaID == kullanicilar.BinaID.Value);
+                    if (!binaKaydiVar)
+                    {
+                        db.KullaniciBinalars.Add(new KullaniciBinalar
+                        {
+                            KullaniciID = eskikullanici.KullaniciID,
+                            BinaID = kullanicilar.BinaID.Value,
+                            VarsayilanMi = !db.KullaniciBinalars.Any(kb => kb.KullaniciID == eskikullanici.KullaniciID && kb.Durum == "A"),
+                            Durum = "A",
+                            KayitTarihi = DateTime.Now
+                        });
+                    }
+                }
+
                 db.SaveChanges();
                 TempData["Basarili"] = "Kullanıcı Güncelleme İşlemi Başarılı.";
             }
             else
             {
-                TempData["Hata"] = "Bu Kullanıcı Zaten Kayıtlı!";
+                TempData["Hata"] = "Bu kullanıcı adı zaten kayıtlı!";
             }
 
 

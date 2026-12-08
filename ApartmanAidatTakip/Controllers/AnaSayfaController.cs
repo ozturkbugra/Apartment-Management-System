@@ -103,26 +103,45 @@ namespace ApartmanAidatTakip.Controllers
                 return View();
             }
 
-            string p = Crypto.Hash(Parola, "MD5");
-            var a = db.KullanicilarViews.Where(x => x.KullaniciAdi == KullaniciAdi && x.Parola == p && x.BinaID == BinaID && x.KullaniciDurumu == "A").FirstOrDefault();
-            if (a != null)
+            string temizAd = (KullaniciAdi ?? "").Trim();
+            string p = Crypto.Hash(Parola ?? "", "MD5");
+
+            // Çoklu bina desteği: Kullanıcı adı + parola ile aktif yönetici/kullanıcıyı bul (süper admin hariç)
+            var kullanici = db.Kullanicilars.FirstOrDefault(x =>
+                x.KullaniciAdi == temizAd && x.Parola == p && x.Durum == "A" && x.Yetki != "1");
+
+            if (kullanici != null)
             {
+                // İsteğe bağlı olarak formdan BinaID geldiyse yetkisi var mı kontrol et
+                DateTime simdi = DateTime.Now.Date;
+                var yetkiliBinalar = YetkiliBinalariGetir(kullanici.KullaniciID, simdi);
+
+                if (yetkiliBinalar.Count == 0 || (BinaID.HasValue && !yetkiliBinalar.Any(b => b.BinaID == BinaID.Value)))
+                {
+                    LoginRateLimiter.HataKaydet(ipKey);
+                    ViewBag.Uyari = yetkiliBinalar.Count == 0
+                        ? "Aktif veya sözleşmesi geçerli bir binanız bulunmamaktadır."
+                        : "Bu binaya giriş yetkiniz bulunmamaktadır.";
+                    ViewBag.Binalar = db.Binalars.Where(x => x.SozlesmeBitisTarihi >= simdi && x.Durum == "A").OrderBy(x => x.BinaKullaniciAdi).ToList();
+                    return View();
+                }
+
                 LoginRateLimiter.Sifirla(ipKey);
                 // İki adımlı doğrulama aktif mi? (Google Authenticator)
                 bool ikiAdimAktif = db.Database.SqlQuery<bool>(
                     "SELECT ISNULL(TwoFactorEnabled, 0) FROM Kullanicilar WHERE KullaniciID = @p0",
-                    a.KullaniciID).FirstOrDefault();
+                    kullanici.KullaniciID).FirstOrDefault();
 
                 if (ikiAdimAktif)
                 {
                     // Parola doğru; henüz oturum açmıyoruz. Kod doğrulama ekranına yönlendiriyoruz.
-                    Session["Pending2FA_KullaniciID"] = a.KullaniciID;
+                    Session["Pending2FA_KullaniciID"] = kullanici.KullaniciID;
                     Session["Pending2FA_Remember"] = (remember != null);
+                    Session["Pending2FA_BinaID"] = BinaID;
                     return RedirectToAction("LoginDogrula", "AnaSayfa");
                 }
 
-                GirisCereziOlustur(a, remember != null);
-                return RedirectToAction("Index", "AnaSayfa");
+                return OturumuYonlendir(kullanici, BinaID, remember != null);
             }
             else
             {
@@ -130,7 +149,7 @@ namespace ApartmanAidatTakip.Controllers
                 int yeniKilit = LoginRateLimiter.KalanKilitSaniye(ipKey);
                 ViewBag.Uyari = yeniKilit > 0
                     ? LoginRateLimiter.KilitMesaji(yeniKilit)
-                    : "Kullanıcı Adı, Şifre veya bina yanlış";
+                    : "Kullanıcı Adı veya Şifre yanlış";
                 DateTime simdi = DateTime.Now.Date;
                 ViewBag.Binalar = db.Binalars.Where(x => x.SozlesmeBitisTarihi >= simdi && x.Durum == "A").OrderBy(x => x.BinaKullaniciAdi).ToList();
 
@@ -139,24 +158,151 @@ namespace ApartmanAidatTakip.Controllers
 
         }
 
-        // Başarılı giriş sonrası kullanıcı çerezini oluşturur (normal giriş ve 2FA sonrası ortak kullanılır).
-        private void GirisCereziOlustur(KullanicilarView a, bool remember)
+        private List<Binalar> YetkiliBinalariGetir(int kullaniciId, DateTime tarih)
         {
-            var tarih = a.SozlesmeBitisTarihi;
+            return (from kb in db.KullaniciBinalars
+                    join b in db.Binalars on kb.BinaID equals b.BinaID
+                    where kb.KullaniciID == kullaniciId
+                          && kb.Durum == "A"
+                          && b.Durum == "A"
+                          && b.SozlesmeBitisTarihi >= tarih
+                    orderby kb.VarsayilanMi descending, b.BinaAdi
+                    select b).ToList();
+        }
+
+        private ActionResult OturumuYonlendir(Kullanicilar kullanici, int? tercihBinaId, bool remember)
+        {
+            var yetkiliBinalar = YetkiliBinalariGetir(kullanici.KullaniciID, DateTime.Now.Date);
+            if (yetkiliBinalar.Count == 0)
+            {
+                ViewBag.Uyari = "Aktif veya sözleşmesi geçerli bir binanız bulunmamaktadır.";
+                ViewBag.Binalar = db.Binalars.Where(x => x.SozlesmeBitisTarihi >= DateTime.Now.Date && x.Durum == "A").OrderBy(x => x.BinaKullaniciAdi).ToList();
+                return View("Login");
+            }
+
+            if (tercihBinaId.HasValue)
+            {
+                var secilen = yetkiliBinalar.FirstOrDefault(b => b.BinaID == tercihBinaId.Value);
+                if (secilen != null)
+                {
+                    GirisCereziOlustur(kullanici, secilen, remember);
+                    return RedirectToAction("Index", "AnaSayfa");
+                }
+            }
+
+            if (yetkiliBinalar.Count == 1)
+            {
+                GirisCereziOlustur(kullanici, yetkiliBinalar[0], remember);
+                return RedirectToAction("Index", "AnaSayfa");
+            }
+
+            Session["BinaSec_KullaniciID"] = kullanici.KullaniciID;
+            Session["BinaSec_Remember"] = remember;
+            return RedirectToAction("BinaSec", "AnaSayfa");
+        }
+
+        // Başarılı giriş sonrası kullanıcı çerezini oluşturur (normal giriş, 2FA ve bina değiştirme ortak kullanır).
+        private void GirisCereziOlustur(Kullanicilar k, Binalar b, bool remember)
+        {
+            string kullaniciIdStr = k.KullaniciID.ToString();
+            string binaIdStr = b.BinaID.ToString();
+            string adSoyadStr = k.AdSoyad ?? "";
+            string kullaniciAdiStr = k.KullaniciAdi ?? "";
+            string binaAdiStr = b.BinaAdi ?? "";
+            string binaAdresStr = b.Adres ?? "";
+            string parolaStr = k.Parola ?? "";
+            string lisansTarihStr = b.SozlesmeBitisTarihi.HasValue ? b.SozlesmeBitisTarihi.Value.ToString("dd/MM/yyyy") : "";
 
             HttpCookie userCookie = new HttpCookie("KullaniciBilgileri");
-            userCookie.Values["KullaniciID"] = a.KullaniciID.ToString();
-            userCookie.Values["AdSoyad"] = HttpUtility.UrlEncode(a.AdSoyad.ToString());
-            userCookie.Values["KullaniciAdi"] = HttpUtility.UrlEncode(a.KullaniciAdi.ToString());
-            userCookie.Values["BinaID"] = a.BinaID.ToString();
-            userCookie.Values["BinaAdi"] = HttpUtility.UrlEncode(a.BinaAdi.ToString());
-            userCookie.Values["BinaAdres"] = HttpUtility.UrlEncode(a.Adres.ToString());
-            userCookie.Values["Parola"] = HttpUtility.UrlEncode(a.Parola.ToString());
-            userCookie.Values["LisansTarih"] = HttpUtility.UrlEncode(tarih.Value.ToString("dd/MM/yyyy"));
+            userCookie.Values["KullaniciID"] = kullaniciIdStr;
+            userCookie.Values["AdSoyad"] = HttpUtility.UrlEncode(adSoyadStr);
+            userCookie.Values["KullaniciAdi"] = HttpUtility.UrlEncode(kullaniciAdiStr);
+            userCookie.Values["BinaID"] = binaIdStr;
+            userCookie.Values["BinaAdi"] = HttpUtility.UrlEncode(binaAdiStr);
+            userCookie.Values["BinaAdres"] = HttpUtility.UrlEncode(binaAdresStr);
+            userCookie.Values["Parola"] = HttpUtility.UrlEncode(parolaStr);
+            userCookie.Values["LisansTarih"] = HttpUtility.UrlEncode(lisansTarihStr);
+            userCookie.Values["Sig"] = CookieSecurityHelper.ImzaOlustur(kullaniciIdStr, binaIdStr, kullaniciAdiStr, parolaStr);
 
+            userCookie.HttpOnly = true;
             userCookie.Expires = remember ? DateTime.Now.AddDays(365) : DateTime.Now.AddDays(1);
 
             Response.Cookies.Add(userCookie);
+        }
+
+        public ActionResult BinaSec()
+        {
+            if (Session["BinaSec_KullaniciID"] == null)
+            {
+                return RedirectToAction("Login", "AnaSayfa");
+            }
+
+            int kullaniciId = Convert.ToInt32(Session["BinaSec_KullaniciID"]);
+            var binalar = YetkiliBinalariGetir(kullaniciId, DateTime.Now.Date);
+            if (binalar.Count == 0)
+            {
+                Session.Remove("BinaSec_KullaniciID");
+                Session.Remove("BinaSec_Remember");
+                return RedirectToAction("Login", "AnaSayfa");
+            }
+
+            ViewBag.YetkiliBinalar = binalar;
+            return View();
+        }
+
+        [HttpPost]
+        public ActionResult BinaSec(int binaId)
+        {
+            if (Session["BinaSec_KullaniciID"] == null)
+            {
+                return RedirectToAction("Login", "AnaSayfa");
+            }
+
+            int kullaniciId = Convert.ToInt32(Session["BinaSec_KullaniciID"]);
+            bool remember = Session["BinaSec_Remember"] != null && (bool)Session["BinaSec_Remember"];
+
+            var kullanici = db.Kullanicilars.FirstOrDefault(x => x.KullaniciID == kullaniciId && x.Durum == "A");
+            var secilenBina = YetkiliBinalariGetir(kullaniciId, DateTime.Now.Date).FirstOrDefault(b => b.BinaID == binaId);
+
+            if (kullanici == null || secilenBina == null)
+            {
+                ViewBag.Uyari = "Seçilen binaya erişim yetkiniz bulunmamaktadır.";
+                ViewBag.YetkiliBinalar = YetkiliBinalariGetir(kullaniciId, DateTime.Now.Date);
+                return View();
+            }
+
+            GirisCereziOlustur(kullanici, secilenBina, remember);
+            Session.Remove("BinaSec_KullaniciID");
+            Session.Remove("BinaSec_Remember");
+            return RedirectToAction("Index", "AnaSayfa");
+        }
+
+        public ActionResult BinaDegistir(int binaId)
+        {
+            HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
+            int kullaniciId;
+            if (userCookie == null || !CookieSecurityHelper.ImzaDogrula(userCookie) ||
+                !int.TryParse(userCookie.Values["KullaniciID"], out kullaniciId))
+            {
+                return RedirectToAction("Login", "AnaSayfa");
+            }
+
+            var kullanici = db.Kullanicilars.FirstOrDefault(x => x.KullaniciID == kullaniciId && x.Durum == "A");
+            var hedefBina = YetkiliBinalariGetir(kullaniciId, DateTime.Now.Date).FirstOrDefault(b => b.BinaID == binaId);
+            if (kullanici == null || hedefBina == null)
+            {
+                TempData["Hata"] = "Bu binaya geçiş yetkiniz bulunmamaktadır.";
+                return RedirectToAction("Index", "AnaSayfa");
+            }
+
+            bool uzunOturum = userCookie.Expires > DateTime.Now.AddDays(2);
+            GirisCereziOlustur(kullanici, hedefBina, uzunOturum);
+
+            if (Request.UrlReferrer != null && !string.IsNullOrEmpty(Request.UrlReferrer.PathAndQuery))
+            {
+                return Redirect(Request.UrlReferrer.PathAndQuery);
+            }
+            return RedirectToAction("Index", "AnaSayfa");
         }
 
         // 2FA aktif kullanıcılar için kod giriş ekranı.
@@ -211,19 +357,20 @@ namespace ApartmanAidatTakip.Controllers
 
             LoginRateLimiter.Sifirla(ipKey);
 
-            // Kod doğru: kullanıcıyı yeniden çekip çerezi oluştur ve oturumu başlat.
-            var a = db.KullanicilarViews.FirstOrDefault(x => x.KullaniciID == kullaniciID && x.KullaniciDurumu == "A");
-            if (a == null)
+            // Kod doğru: kullanıcıyı yeniden çekip çoklu bina akışına yönlendir.
+            var kullanici = db.Kullanicilars.FirstOrDefault(x => x.KullaniciID == kullaniciID && x.Durum == "A");
+            int? tercihBinaId = Session["Pending2FA_BinaID"] as int?;
+
+            Session.Remove("Pending2FA_KullaniciID");
+            Session.Remove("Pending2FA_Remember");
+            Session.Remove("Pending2FA_BinaID");
+
+            if (kullanici == null)
             {
-                Session.Remove("Pending2FA_KullaniciID");
-                Session.Remove("Pending2FA_Remember");
                 return RedirectToAction("Login", "AnaSayfa");
             }
 
-            GirisCereziOlustur(a, remember);
-            Session.Remove("Pending2FA_KullaniciID");
-            Session.Remove("Pending2FA_Remember");
-            return RedirectToAction("Index", "AnaSayfa");
+            return OturumuYonlendir(kullanici, tercihBinaId, remember);
         }
 
         // --- ŞİFREMİ UNUTTUM (self-servis, 2FA ile kimlik doğrulamalı) ---

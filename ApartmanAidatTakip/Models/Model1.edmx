@@ -58,6 +58,7 @@
           <Property Name="Borc" Type="decimal" Precision="18" Scale="2" />
           <Property Name="YonetimdeMi" Type="nvarchar" MaxLength="1" />
           <Property Name="Aciklama" Type="nvarchar(max)" />
+          <Property Name="DukkanMi" Type="bit" Nullable="false" />
         </EntityType>
         <EntityType Name="DigerDaireSakinleri">
           <Key>
@@ -218,6 +219,29 @@
           <Property Name="Yil" Type="int" Nullable="false" />
           <Property Name="Ay" Type="int" Nullable="false" />
           <Property Name="BinaID" Type="int" Nullable="false" />
+        </EntityType>
+        <EntityType Name="KullaniciBinalar">
+          <Key>
+            <PropertyRef Name="KullaniciBinaID" />
+          </Key>
+          <Property Name="KullaniciBinaID" Type="int" StoreGeneratedPattern="Identity" Nullable="false" />
+          <Property Name="KullaniciID" Type="int" Nullable="false" />
+          <Property Name="BinaID" Type="int" Nullable="false" />
+          <Property Name="VarsayilanMi" Type="bit" Nullable="false" />
+          <Property Name="Durum" Type="nvarchar" MaxLength="1" Nullable="false" />
+          <Property Name="KayitTarihi" Type="datetime" Nullable="false" />
+        </EntityType>
+        <EntityType Name="DaireSakinGecmisi">
+          <Key>
+            <PropertyRef Name="ID" />
+          </Key>
+          <Property Name="ID" Type="int" StoreGeneratedPattern="Identity" Nullable="false" />
+          <Property Name="DaireID" Type="int" Nullable="false" />
+          <Property Name="AdSoyad" Type="nvarchar(max)" />
+          <Property Name="Telefon" Type="nvarchar" MaxLength="20" />
+          <Property Name="BaslangicTarihi" Type="datetime" Nullable="false" />
+          <Property Name="BitisTarihi" Type="datetime" />
+          <Property Name="Durum" Type="nvarchar" MaxLength="1" Nullable="false" />
         </EntityType>
         <EntityType Name="AidatTanim">
           <Key>
@@ -449,6 +473,8 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
           <EntitySet Name="Notlar" EntityType="Self.Notlar" Schema="dbo" store:Type="Tables" />
           <EntitySet Name="PesinOdemeler" EntityType="Self.PesinOdemeler" Schema="dbo" store:Type="Tables" />
           <EntitySet Name="AylikPesinOdemeler" EntityType="Self.AylikPesinOdemeler" Schema="dbo" store:Type="Tables" />
+          <EntitySet Name="KullaniciBinalar" EntityType="Self.KullaniciBinalar" Schema="dbo" store:Type="Tables" />
+          <EntitySet Name="DaireSakinGecmisi" EntityType="Self.DaireSakinGecmisi" Schema="dbo" store:Type="Tables" />
           <EntitySet Name="AidatTanim" EntityType="Self.AidatTanim" Schema="dbo" store:Type="Tables" />
           <EntitySet Name="Tahsilat" EntityType="Self.Tahsilat" Schema="dbo" store:Type="Tables" />
           <EntitySet Name="AidatView" EntityType="Self.AidatView" store:Type="Views" store:Schema="dbo">
@@ -635,6 +661,7 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
           <Property Name="Borc" Type="Decimal" Precision="18" Scale="2" />
           <Property Name="YonetimdeMi" Type="String" MaxLength="1" FixedLength="false" Unicode="true" />
           <Property Name="Aciklama" Type="String" MaxLength="Max" FixedLength="false" Unicode="true" />
+          <Property Name="DukkanMi" Type="Boolean" Nullable="false" />
         </EntityType>
         <EntityType Name="Ek">
           <Key>
@@ -856,6 +883,8 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
           <EntitySet Name="AidatTanims" EntityType="AptVTModel.AidatTanim" />
           <EntitySet Name="PesinOdemelerViews" EntityType="AptVTModel.PesinOdemelerView" />
           <EntitySet Name="DigerDaireSakinleris" EntityType="AptVTModel.DigerDaireSakinleri" />
+          <EntitySet Name="KullaniciBinalars" EntityType="AptVTModel.KullaniciBinalar" />
+          <EntitySet Name="DaireSakinGecmisis" EntityType="AptVTModel.DaireSakinGecmisi" />
         </EntityContainer>
         <EntityType Name="Binalar">
           <Key>
@@ -1005,6 +1034,29 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
           <Property Name="Ay" Type="Int32" Nullable="false" />
           <Property Name="BinaID" Type="Int32" Nullable="false" />
         </EntityType>
+        <EntityType Name="KullaniciBinalar">
+          <Key>
+            <PropertyRef Name="KullaniciBinaID" />
+          </Key>
+          <Property Name="KullaniciBinaID" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" />
+          <Property Name="KullaniciID" Type="Int32" Nullable="false" />
+          <Property Name="BinaID" Type="Int32" Nullable="false" />
+          <Property Name="VarsayilanMi" Type="Boolean" Nullable="false" />
+          <Property Name="Durum" Type="String" MaxLength="1" FixedLength="false" Unicode="true" Nullable="false" />
+          <Property Name="KayitTarihi" Type="DateTime" Nullable="false" Precision="3" />
+        </EntityType>
+        <EntityType Name="DaireSakinGecmisi">
+          <Key>
+            <PropertyRef Name="ID" />
+          </Key>
+          <Property Name="ID" Type="Int32" Nullable="false" annotation:StoreGeneratedPattern="Identity" />
+          <Property Name="DaireID" Type="Int32" Nullable="false" />
+          <Property Name="AdSoyad" Type="String" MaxLength="Max" FixedLength="false" Unicode="true" />
+          <Property Name="Telefon" Type="String" MaxLength="20" FixedLength="false" Unicode="true" />
+          <Property Name="BaslangicTarihi" Type="DateTime" Nullable="false" Precision="3" />
+          <Property Name="BitisTarihi" Type="DateTime" Precision="3" />
+          <Property Name="Durum" Type="String" MaxLength="1" FixedLength="false" Unicode="true" Nullable="false" />
+        </EntityType>
         <EntityType Name="AidatTanim">
           <Key>
             <PropertyRef Name="ID" />
@@ -1078,6 +1130,7 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
                 <ScalarProperty Name="TC" ColumnName="TC" />
                 <ScalarProperty Name="DaireDurum" ColumnName="DaireDurum" />
                 <ScalarProperty Name="Borc" ColumnName="Borc" />
+                <ScalarProperty Name="DukkanMi" ColumnName="DukkanMi" />
               </MappingFragment>
             </EntityTypeMapping>
           </EntitySetMapping>
@@ -1437,6 +1490,31 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
                 <ScalarProperty Name="Yil" ColumnName="Yil" />
                 <ScalarProperty Name="Ay" ColumnName="Ay" />
                 <ScalarProperty Name="BinaID" ColumnName="BinaID" />
+              </MappingFragment>
+            </EntityTypeMapping>
+          </EntitySetMapping>
+          <EntitySetMapping Name="KullaniciBinalars">
+            <EntityTypeMapping TypeName="AptVTModel.KullaniciBinalar">
+              <MappingFragment StoreEntitySet="KullaniciBinalar">
+                <ScalarProperty Name="KullaniciBinaID" ColumnName="KullaniciBinaID" />
+                <ScalarProperty Name="KullaniciID" ColumnName="KullaniciID" />
+                <ScalarProperty Name="BinaID" ColumnName="BinaID" />
+                <ScalarProperty Name="VarsayilanMi" ColumnName="VarsayilanMi" />
+                <ScalarProperty Name="Durum" ColumnName="Durum" />
+                <ScalarProperty Name="KayitTarihi" ColumnName="KayitTarihi" />
+              </MappingFragment>
+            </EntityTypeMapping>
+          </EntitySetMapping>
+          <EntitySetMapping Name="DaireSakinGecmisis">
+            <EntityTypeMapping TypeName="AptVTModel.DaireSakinGecmisi">
+              <MappingFragment StoreEntitySet="DaireSakinGecmisi">
+                <ScalarProperty Name="ID" ColumnName="ID" />
+                <ScalarProperty Name="DaireID" ColumnName="DaireID" />
+                <ScalarProperty Name="AdSoyad" ColumnName="AdSoyad" />
+                <ScalarProperty Name="Telefon" ColumnName="Telefon" />
+                <ScalarProperty Name="BaslangicTarihi" ColumnName="BaslangicTarihi" />
+                <ScalarProperty Name="BitisTarihi" ColumnName="BitisTarihi" />
+                <ScalarProperty Name="Durum" ColumnName="Durum" />
               </MappingFragment>
             </EntityTypeMapping>
           </EntitySetMapping>

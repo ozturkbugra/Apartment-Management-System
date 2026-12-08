@@ -1,0 +1,91 @@
+@using ApartmanAidatTakip.Models
+@{
+    Layout = null;
+    var binalar = ViewBag.YetkiliBinalar as List<Binalar> ?? new List<Binalar>();
+}
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1.0" name="viewport">
+    <title>Apartman Aidat Yazılımı - Bina Seçimi</title>
+
+    <link href="/Content/Admin/assets/img/favicon.png" rel="icon">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="/Content/Admin/assets/vendor/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+    <link href="/Content/Admin/assets/vendor/bootstrap-icons/bootstrap-icons.css" rel="stylesheet">
+    <link href="/Content/Admin/assets/css/darkmode.css" rel="stylesheet">
+    <script src="/Content/Admin/assets/js/darkmode.js"></script>
+
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            background-color: #f5f6fa;
+        }
+        .bina-sec-wrap {
+            max-width: 560px;
+            width: 100%;
+        }
+        .bina-item-btn {
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 14px 16px;
+            background: #fff;
+            text-align: left;
+            transition: all 0.15s ease;
+            width: 100%;
+        }
+        .bina-item-btn:hover {
+            border-color: #2563eb;
+            background: #f8fafc;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.1);
+        }
+    </style>
+</head>
+<body>
+    <main class="container d-flex flex-column align-items-center justify-content-center min-vh-100 py-4">
+        <div class="bina-sec-wrap">
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body p-4">
+                    <div class="text-center mb-3">
+                        <img src="~/Content/Admin/assets/img/logo.png" width="130" alt="">
+                    </div>
+                    <h5 class="text-center fw-bold mb-1">Bina Seçiniz</h5>
+                    <p class="text-center text-muted small mb-4">Yönetmek istediğiniz binayı seçerek devam edin.</p>
+
+                    @if (ViewBag.Uyari != null)
+                    {
+                        <div class="alert alert-danger py-2 small">@ViewBag.Uyari</div>
+                    }
+
+                    <form method="post" action="/AnaSayfa/BinaSec" class="d-grid gap-2">
+                        @foreach (var item in binalar)
+                        {
+                            <button type="submit" name="binaId" value="@item.BinaID" class="bina-item-btn d-flex align-items-center justify-content-between">
+                                <div>
+                                    <div class="fw-semibold text-dark">
+                                        <i class="bi bi-building text-primary me-2"></i>@item.BinaAdi
+                                    </div>
+                                    @if (!string.IsNullOrWhiteSpace(item.Adres))
+                                    {
+                                        <div class="small text-muted mt-1">@item.Adres</div>
+                                    }
+                                </div>
+                                <i class="bi bi-chevron-right text-muted"></i>
+                            </button>
+                        }
+                    </form>
+
+                    <div class="text-center mt-4">
+                        <a href="/AnaSayfa/Logout" class="small text-danger text-decoration-none">
+                            <i class="bi bi-box-arrow-left me-1"></i>Farklı hesapla giriş yap
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</body>
+</html>

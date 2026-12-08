@@ -30,13 +30,14 @@
                 </h5>
             </div>
             <div class="p-4">
-                <form action="/Admin/KullaniciDuzenle" method="post">
-                    <input type="hidden" name="KullaniciID" value="@(k != null ? k.KullaniciID : 0)" />
+                <form action="/Admin/KullaniciDuzenle" method="post" id="kullaniciDuzenleForm">
+                    <input type="hidden" name="KullaniciID" id="DuzenleKullaniciID" value="@(k != null ? k.KullaniciID : 0)" />
 
                     <div class="row g-3">
                         <div class="col-md-6">
                             <label for="KullaniciAdi" class="form-label small fw-semibold">Kullanıcı Adı</label>
                             <input type="text" name="KullaniciAdi" placeholder="Kullanıcı Adı" id="KullaniciAdi" class="form-control rounded-3" value="@(k != null ? k.KullaniciAdi : "")" required />
+                            <div class="invalid-feedback">Bu kullanıcı adı zaten kayıtlı!</div>
                         </div>
                         <div class="col-md-6">
                             <label for="AdSoyad" class="form-label small fw-semibold">Ad Soyad</label>
@@ -44,7 +45,7 @@
                         </div>
                         <div class="col-md-6">
                             <label for="Telefon" class="form-label small fw-semibold">Telefon</label>
-                            <input type="text" name="Telefon" placeholder="Telefon" id="Telefon" class="form-control rounded-3" maxlength="10" value="@(k != null ? k.Telefon : "")" />
+                            <input type="text" name="Telefon" placeholder="05XX XXX XX XX" id="Telefon" class="form-control rounded-3 telefon-mask" maxlength="14" inputmode="numeric" value="@(k != null && !string.IsNullOrWhiteSpace(k.Telefon) ? ApartmanAidatTakip.Helpers.TelefonHelper.Formatla(k.Telefon) : "")" />
                         </div>
                         <div class="col-md-6">
                             <label for="BinaID" class="form-label small fw-semibold">Bina Adı</label>
@@ -59,7 +60,7 @@
 
                     <div class="d-flex justify-content-end gap-2 mt-4">
                         <a href="/Admin/Kullanicilar" class="btn btn-light rounded-3 px-3">Vazgeç</a>
-                        <button type="submit" class="btn btn-warning rounded-3 px-4 fw-semibold">
+                        <button type="submit" id="btnKullaniciGuncelle" class="btn btn-warning rounded-3 px-4 fw-semibold">
                             <i class="bi bi-check2-circle me-1"></i>Güncelle
                         </button>
                     </div>
@@ -188,5 +189,62 @@
                 }
             });
         });
+
+        var editKullaniciTimer = null;
+        var editKullaniciMusait = true;
+        function setGuncelleBtnDurum() {
+            $('#btnKullaniciGuncelle').prop('disabled', !editKullaniciMusait);
+        }
+
+        $('#KullaniciAdi').on('input blur', function () {
+            var input = $(this);
+            var deger = $.trim(input.val());
+            var haricId = $('#DuzenleKullaniciID').val();
+            clearTimeout(editKullaniciTimer);
+            if (!deger) {
+                input.removeClass('is-invalid is-valid');
+                editKullaniciMusait = false;
+                setGuncelleBtnDurum();
+                return;
+            }
+            editKullaniciTimer = setTimeout(function () {
+                $.get('/Admin/KullaniciAdiKontrol', { kullaniciAdi: deger, haricKullaniciId: haricId }, function (res) {
+                    editKullaniciMusait = res && res.musait === true;
+                    input.toggleClass('is-invalid', !editKullaniciMusait);
+                    input.toggleClass('is-valid', editKullaniciMusait);
+                    setGuncelleBtnDurum();
+                });
+            }, 250);
+        });
+
+        $('#kullaniciDuzenleForm').on('submit', function (e) {
+            if (!editKullaniciMusait) {
+                e.preventDefault();
+                $('#KullaniciAdi').addClass('is-invalid').focus();
+            }
+        });
+
+        function formatTelefonMask(val) {
+            var d = (val || '').replace(/\D/g, '');
+            if (!d) return '';
+            if (d.charAt(0) !== '0') d = '0' + d;
+            d = d.substring(0, 11);
+            var out = d.substring(0, 4);
+            if (d.length > 4) out += ' ' + d.substring(4, 7);
+            if (d.length > 7) out += ' ' + d.substring(7, 9);
+            if (d.length > 9) out += ' ' + d.substring(9, 11);
+            return out;
+        }
+
+        $(document).on('input', '.telefon-mask', function () {
+            $(this).val(formatTelefonMask($(this).val()));
+        });
+
+        if ($.fn.select2) {
+            $('#BinaID').select2({
+                width: '100%',
+                placeholder: 'Bina Seçiniz'
+            });
+        }
     });
 </script>

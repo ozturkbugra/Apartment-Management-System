@@ -101,7 +101,7 @@ else
                             </div>
                             <div class="bina-meta-item">
                                 <div class="bina-meta-label">Telefon</div>
-                                <div class="bina-meta-val">@(string.IsNullOrWhiteSpace(item.Telefon) ? "-" : item.Telefon)</div>
+                                <div class="bina-meta-val">@ApartmanAidatTakip.Helpers.TelefonHelper.Formatla(item.Telefon)</div>
                             </div>
                         </div>
                     </div>
@@ -142,7 +142,7 @@ else
                             <td class="fw-semibold">@(string.IsNullOrWhiteSpace(item.AdSoyad) ? "-" : item.AdSoyad)</td>
                             <td class="text-muted">@@@item.KullaniciAdi</td>
                             <td>@(string.IsNullOrWhiteSpace(item.BinaAdi) ? "-" : item.BinaAdi)</td>
-                            <td>@(string.IsNullOrWhiteSpace(item.Telefon) ? "-" : item.Telefon)</td>
+                            <td>@ApartmanAidatTakip.Helpers.TelefonHelper.Formatla(item.Telefon)</td>
                             <td>
                                 <span class="role-badge @(isAdmin ? "role-admin" : "role-user")">
                                     @(isAdmin ? "Admin" : "Kullanıcı")
@@ -181,11 +181,12 @@ else
                 <h5 class="modal-title fw-bold">Yeni Kullanıcı Ekle</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
             </div>
-            <form action="/Admin/KullaniciEkle" method="post">
+            <form action="/Admin/KullaniciEkle" method="post" id="kullaniciEkleForm">
                 <div class="modal-body pt-3">
                     <div class="mb-2">
                         <label class="form-label small fw-semibold">Kullanıcı Adı</label>
                         <input type="text" name="KullaniciAdi" placeholder="Kullanıcı Adı" id="KullaniciAdi" class="form-control rounded-3" required />
+                        <div id="kullaniciAdiFeedback" class="invalid-feedback">Bu kullanıcı adı zaten kayıtlı!</div>
                     </div>
                     <div class="mb-2">
                         <label class="form-label small fw-semibold">Ad Soyad</label>
@@ -193,11 +194,11 @@ else
                     </div>
                     <div class="mb-2">
                         <label class="form-label small fw-semibold">Telefon</label>
-                        <input type="text" name="Telefon" placeholder="5XX XXX XX XX" id="Telefon" class="form-control rounded-3" maxlength="10" />
+                        <input type="text" name="Telefon" placeholder="05XX XXX XX XX" id="Telefon" class="form-control rounded-3 telefon-mask" maxlength="14" inputmode="numeric" />
                     </div>
                     <div class="mb-2">
                         <label class="form-label small fw-semibold">Bina Seçiniz</label>
-                        <select class="form-select rounded-3" name="BinaID">
+                        <select class="form-select rounded-3" name="BinaID" id="ekleBinaID">
                             @foreach (var item in binalar)
                             {
                                 <option value="@item.BinaID">@item.BinaKullaniciAdi</option>
@@ -217,7 +218,7 @@ else
                 </div>
                 <div class="modal-footer border-top-0 pt-0">
                     <button type="button" class="btn btn-light rounded-3" data-bs-dismiss="modal">Vazgeç</button>
-                    <button type="submit" class="btn btn-success rounded-3 px-4">Kaydet</button>
+                    <button type="submit" id="btnKullaniciKaydet" class="btn btn-success rounded-3 px-4">Kaydet</button>
                 </div>
             </form>
         </div>
@@ -325,5 +326,62 @@ else
                 }
             });
         });
+
+        var kullaniciAdiTimer = null;
+        var kullaniciAdiMusait = true;
+        function setEkleBtnDurum() {
+            $('#btnKullaniciKaydet').prop('disabled', !kullaniciAdiMusait);
+        }
+
+        $('#KullaniciAdi').on('input blur', function () {
+            var input = $(this);
+            var deger = $.trim(input.val());
+            clearTimeout(kullaniciAdiTimer);
+            if (!deger) {
+                input.removeClass('is-invalid is-valid');
+                kullaniciAdiMusait = false;
+                setEkleBtnDurum();
+                return;
+            }
+            kullaniciAdiTimer = setTimeout(function () {
+                $.get('/Admin/KullaniciAdiKontrol', { kullaniciAdi: deger }, function (res) {
+                    kullaniciAdiMusait = res && res.musait === true;
+                    input.toggleClass('is-invalid', !kullaniciAdiMusait);
+                    input.toggleClass('is-valid', kullaniciAdiMusait);
+                    setEkleBtnDurum();
+                });
+            }, 250);
+        });
+
+        $('#kullaniciEkleForm').on('submit', function (e) {
+            if (!kullaniciAdiMusait) {
+                e.preventDefault();
+                $('#KullaniciAdi').addClass('is-invalid').focus();
+            }
+        });
+
+        function formatTelefonMask(val) {
+            var d = (val || '').replace(/\D/g, '');
+            if (!d) return '';
+            if (d.charAt(0) !== '0') d = '0' + d;
+            d = d.substring(0, 11);
+            var out = d.substring(0, 4);
+            if (d.length > 4) out += ' ' + d.substring(4, 7);
+            if (d.length > 7) out += ' ' + d.substring(7, 9);
+            if (d.length > 9) out += ' ' + d.substring(9, 11);
+            return out;
+        }
+
+        $(document).on('input', '.telefon-mask', function () {
+            $(this).val(formatTelefonMask($(this).val()));
+        });
+
+        if ($.fn.select2) {
+            $('#ekleBinaID').select2({
+                dropdownParent: $('#kullaniciEkleModal'),
+                width: '100%',
+                placeholder: 'Bina Seçiniz'
+            });
+        }
     });
 </script>

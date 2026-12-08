@@ -8,6 +8,8 @@
     string adSoyad = HttpUtility.UrlDecode(Request.Cookies["KullaniciBilgileri"]["AdSoyad"]);
     string binaAdi = HttpUtility.UrlDecode(Request.Cookies["KullaniciBilgileri"]["BinaAdi"]);
     var aktif = Session["Aktif"] != null ? Session["Aktif"].ToString() : "";
+    var yetkiliBinalar = ViewBag.YetkiliBinalar as List<ApartmanAidatTakip.Models.Binalar> ?? new List<ApartmanAidatTakip.Models.Binalar>();
+    int aktifBinaId = ViewBag.AktifBinaID != null ? (int)ViewBag.AktifBinaID : 0;
 
     // Batarya Rengi Mantığı
     string pilClass = "battery-fill-green";
@@ -347,6 +349,32 @@
 
         <nav class="header-nav ms-auto">
             <ul class="d-flex align-items-center">
+                @if (yetkiliBinalar.Count > 1)
+                {
+                    <li class="nav-item dropdown me-2">
+                        <a class="nav-link d-flex align-items-center gap-2 px-3 py-1 rounded-pill border bg-light text-dark fw-semibold" href="#" data-bs-toggle="dropdown" title="Aktif Binayı Değiştir">
+                            <i class="bi bi-building text-primary"></i>
+                            <span class="d-none d-sm-inline text-truncate" style="max-width: 170px;">@binaAdi</span>
+                            <i class="bi bi-chevron-down small text-muted"></i>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end border-0 shadow-lg" style="min-width: 240px;">
+                            <li class="dropdown-header small text-uppercase text-muted fw-bold">Bina Değiştir</li>
+                            @foreach (var bItem in yetkiliBinalar)
+                            {
+                                bool secili = bItem.BinaID == aktifBinaId;
+                                <li>
+                                    <a class="dropdown-item d-flex align-items-center justify-content-between @(secili ? "active" : "")" href="/AnaSayfa/BinaDegistir?binaId=@bItem.BinaID">
+                                        <span class="text-truncate" style="max-width: 190px;">@bItem.BinaAdi</span>
+                                        @if (secili)
+                                        {
+                                            <i class="bi bi-check2 ms-2"></i>
+                                        }
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+                    </li>
+                }
                 <li class="nav-item d-block d-lg-none">
                     <a class="nav-link nav-icon search-bar-toggle" href="#"><i class="bi bi-search"></i></a>
                 </li>

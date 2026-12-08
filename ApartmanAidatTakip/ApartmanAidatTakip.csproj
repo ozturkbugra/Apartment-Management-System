@@ -193,6 +193,9 @@
     <Compile Include="Controllers\AnaSayfaController.cs" />
     <Compile Include="Controllers\AyarlarController.cs" />
     <Compile Include="Helpers\LoginRateLimiter.cs" />
+    <Compile Include="Helpers\CookieSecurityHelper.cs" />
+    <Compile Include="Helpers\TelefonHelper.cs" />
+    <Compile Include="Filters\BinaYetkiFilter.cs" />
     <Compile Include="Helpers\VeriBaslangic.cs" />
     <Compile Include="Helpers\TwoFactorHelper.cs" />
     <Compile Include="Controllers\DaireController.cs" />
@@ -301,6 +304,12 @@
       <DependentUpon>Model1.tt</DependentUpon>
     </Compile>
     <Compile Include="Models\AylikPesinOdemeler.cs">
+      <DependentUpon>Model1.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\KullaniciBinalar.cs">
+      <DependentUpon>Model1.tt</DependentUpon>
+    </Compile>
+    <Compile Include="Models\DaireSakinGecmisi.cs">
       <DependentUpon>Model1.tt</DependentUpon>
     </Compile>
     <Compile Include="Models\AidatTanim.cs">
@@ -790,6 +799,7 @@
     <Content Include="Views\Admin\Password.cshtml" />
     <Content Include="Views\AnaSayfa\Login.cshtml" />
     <Content Include="Views\AnaSayfa\LoginDogrula.cshtml" />
+    <Content Include="Views\AnaSayfa\BinaSec.cshtml" />
     <Content Include="Views\AnaSayfa\SifremiUnuttum.cshtml" />
     <Content Include="Views\AnaSayfa\SifreYenile.cshtml" />
     <Content Include="Views\AnaSayfa\Index.cshtml" />

@@ -24,5 +24,6 @@ namespace ApartmanAidatTakip.Models
         public Nullable<decimal> Borc { get; set; }
         public string YonetimdeMi { get; set; }
         public string Aciklama { get; set; }
+        public bool DukkanMi { get; set; }
     }
 }

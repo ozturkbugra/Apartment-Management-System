@@ -142,17 +142,6 @@
                                     <form method="post" action="/AnaSayfa/Login" class="row g-3 needs-validation" novalidate>
 
                                         <div class="col-12">
-                                            <label for="BinaID" class="form-label">Bina Adı</label>
-                                            <select class="form-select" name="BinaID" id="BinaID" required>
-                                                <option value="">Bina Seçiniz</option>
-                                                @foreach (var item in ViewBag.Binalar)
-                                                {
-                                                    <option value="@item.BinaID">@item.BinaKullaniciAdi</option>
-                                                }
-                                            </select>
-                                        </div>
-
-                                        <div class="col-12">
                                             <label for="KullaniciAdi" class="form-label">Kullanıcı Adı</label>
                                             <input type="text" name="KullaniciAdi" class="form-control" id="KullaniciAdi" required>
                                         </div>

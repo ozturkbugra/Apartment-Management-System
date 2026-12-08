@@ -8,6 +8,7 @@ namespace ApartmanAidatTakip
         public static void RegisterGlobalFilters(GlobalFilterCollection filters)
         {
             filters.Add(new HandleErrorAttribute());
+            filters.Add(new ApartmanAidatTakip.Filters.BinaYetkiFilter());
         }
     }
 }
