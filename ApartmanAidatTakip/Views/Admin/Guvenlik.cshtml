@@ -70,7 +70,12 @@
                     {
                         <div class="row g-4 align-items-center">
                             <div class="col-md-4 text-center">
-                                <div id="qrcode" class="d-inline-block p-2 bg-white rounded shadow-sm"></div>
+                                <div id="qrcode" class="d-inline-block rounded shadow-sm" style="background:#ffffff !important; padding:14px !important; border: 2px solid #e2e8f0;"></div>
+                                <div class="mt-2">
+                                    <a href="@ViewBag.IkiAdimOtpUri" class="btn btn-outline-primary btn-sm">
+                                        <i class="bi bi-phone me-1"></i>Authenticator'da Aç
+                                    </a>
+                                </div>
                             </div>
                             <div class="col-md-8">
                                 <div class="inner-info-box">
@@ -122,7 +127,7 @@
     <script>
         (function () {
             var otpUri = "@Html.Raw(ViewBag.IkiAdimOtpUri)";
-            new QRCode(document.getElementById("qrcode"), { text: otpUri, width: 180, height: 180, correctLevel: QRCode.CorrectLevel.M });
+            new QRCode(document.getElementById("qrcode"), { text: otpUri, width: 180, height: 180, colorDark: "#000000", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
         })();
     </script>
 }

@@ -56,7 +56,7 @@ EF Database First. Aşağıdaki tablolar `Models/*.cs` entity'lerinden birebir �
 |-------|-----|-----|
 | BinaID | int PK | |
 | BinaAdi, Adres, VergiNo | string | |
-| DaireSayisi | int? | |
+| DaireSayisi, DukkanSayisi | int? | daire ve dükkan kotası |
 | Durum | string | soft-delete / aktiflik |
 | SozlesmeBaslamaTarihi, SozlesmeBitisTarihi | datetime? | lisans/sözleşme süresi |
 | BinaKullaniciAdi | string | |
@@ -69,6 +69,8 @@ EF Database First. Aşağıdaki tablolar `Models/*.cs` entity'lerinden birebir �
 | DaireNo, BinaID | int? | |
 | AdSoyad, Telefon, TC | string | asıl sakin |
 | DaireDurum, YonetimdeMi, Aciklama | string | |
+| DukkanMi | bool | `true` ise dükkan (`1001+` no ile eklenir) |
+| GirisKodu | string | 4 haneli daire giriş PIN kodu |
 | Borc | decimal? | güncel bakiye borç (`borcduzenle` ile hesaplanır) |
 
 **Kullanicilar** — yönetici/panel kullanıcıları
@@ -114,6 +116,8 @@ EF Database First. Aşağıdaki tablolar `Models/*.cs` entity'lerinden birebir �
 - **Duyurular** — duyurular: `ID PK`, `Baslik`, `Aciklama`, `Tarih`, `Durum`.
 - **Notlar** — bina notları: `ID PK`, `Aciklama`, `BinaID`, `BorcAciklama`.
 - **DigerDaireSakinleri** — bir dairenin ek sakinleri: `ID PK`, `DaireID`, `AdSoyad`, `Telefon`, `DaireDurum`, `TC`.
+- **KullaniciBinalar** — çoklu bina yetki ara tablosu (`N:N`, `CokluBina_Kurulum.sql`): `KullaniciBinaID PK`, `KullaniciID`, `BinaID`, `VarsayilanMi` (bool), `Durum` (`A`/`P`), `KayitTarihi`.
+- **DaireSakinGecmisi** — daire sakin/kiracı değişim arşivi (`CokluBina_Kurulum.sql`): `ID PK`, `DaireID`, `AdSoyad`, `Telefon`, `BaslangicTarihi`, `BitisTarihi` (nullable), `Durum` (`A`/`P`).
 
 ### 3.5 Read-only DB View'ları (`*View` entity'leri)
 Liste ve rapor ekranlarını besleyen, SQL view'larına eşlenmiş salt-okunur entity'ler:
@@ -134,20 +138,27 @@ Bunlara yazılmaz; join'li/özet verileri hazır sunarlar (ör. `KullanicilarVie
 | **Makbuz** | Tek makbuz yaşam döngüsü: Olustur/Ekle, satır ekleme (AidatSatirEkle, EkSatirEkle), SatirCikar, MakbuzSil, GeneratePdf, Ara |
 | **TopluMakbuz** | Bir daire için seçili aidat/eklerden toplu makbuz üretimi |
 | **Raporlar** | Her raporun ekran + `*PDF` aksiyonu: GelirGider, DetayliGelirGider, DenetciRaporu, TureGoreGiderler, **YillikTureGoreGiderler**, DevirBakiyeleri, TureGoreGelirGiderTarihBazli, EnSadikOdeyenler, **FinansalRiskAnalizi** |
-| **Daire** | Sakin (kiracı) tarafı: giriş + kendi makbuzlarını görüntüleme |
-| **Ayarlar** | Bina ayarları: `AyarlariGuncelle` `Binalar` üzerindeki bit bayraklarını (MakbuzOnayKaldir, YoneticiAidatEkleme) JSON ile açar/kapatır; yönetici Google Authenticator 2FA yönetimi (`IkiAdimAktiflestir`, `IkiAdimYedekYenile`, `IkiAdimKapat`) |
+| **Daire** | Sakin (kiracı) tarafı: `Telefon + DaireNo + 4 haneli PIN` ile giriş (`?bina=` opsiyonel, çoklu eşleşmede `BinaSec`), mobil-first `Index` (ödenen dönem rozetleri, arama/dönem/tarih filtresi, sayfalandırma), HTML makbuz (`MakbuzGor`), PDF makbuz (`Makbuz`), self-servis `PinDegistir`/`PinGuncelle` |
+| **Ayarlar** | Bina ayarları: `AyarlariGuncelle` `Binalar` üzerindeki bit bayraklarını (MakbuzOnayKaldir, YoneticiAidatEkleme) JSON ile açar/kapatır; yönetici Google Authenticator 2FA yönetimi (`IkiAdimAktiflestir`, `IkiAdimYedekYenile`, `IkiAdimKapat`); `VeriYedekle` (aktif binaya ait tüm verileri 12 sekmeli `.xlsx` olarak indirir) |
 | **MobilApi** | Tek `[HttpPost] GetBorcluDaireler` JSON ucu; auth = **sabit paylaşılan şifre** (`bugraozturk1905`), cookie/session değil |
 
 ---
 
 ## 5. Kimlik Doğrulama Modeli (ÜÇ ayrı şema)
 
-1. **Yönetici uygulaması** (AnaSayfa, Ayarlar, Makbuz, Raporlar, TopluMakbuz) — **cookie tabanlı**.
-   `AnaSayfa.Login`, `KullanicilarView`'e karşı doğrular (parola `Crypto.Hash(Parola,"MD5")`), sonra **şifresiz `KullaniciBilgileri` HttpCookie**'sine KullaniciID, BinaID, BinaAdi, KullaniciAdi, Parola, LisansTarih vb. yazar. Alt kod `Request.Cookies["KullaniciBilgileri"].Values["BinaID"]` okuyarak tüm sorguları binaya göre daraltır. Cookie 1 gün (beni hatırla: 365 gün). `LoginRateLimiter` + Google Authenticator 2FA (`LoginDogrula` / `Ayarlar` 2FA aksiyonları) + `SifremiUnuttum`/`SifreYenile` destekli.
-2. **Admin paneli** (AdminController) — **Session tabanlı**. `Admin.Login`, `Kullanicilar`'ı `Yetki=="1"` ile kontrol eder ve `Session["AdminID"]` / `Session["KullaniciAdi"]` atar. Google Authenticator 2FA + rate limit destekli.
-3. **MobilApi** — sabit şifre (yukarıda).
+1. **Yönetici uygulaması** (AnaSayfa, Ayarlar, Makbuz, Raporlar, TopluMakbuz) — **imzalı cookie + sunucu yetki doğrulamalı**.
+   `AnaSayfa.Login`, yalnızca `KullaniciAdi + Parola` ile aktif kullanıcıyı doğrular (`Yetki != "1"`, MD5 hash), `KullaniciBinalar` üzerinden yetkili + sözleşmesi aktif binaları çeker: 1 binası varsa direkt `AnaSayfa/Index`, >1 binası varsa `BinaSec` ekranına yönlendirir; içeride üst menüden `BinaDegistir` ile bina değiştirilebilir. `KullaniciBilgileri` çerezi `HttpOnly = true` ve `CookieSecurityHelper.ImzaOlustur` (`MachineKey.Protect`) imzalıdır (`Sig`). `FilterConfig`'de kayıtlı `Filters/BinaYetkiFilter` her istekte imzayı ve `KullaniciBinalar` yetkisini doğrular; manipülasyonda çerezi temizleyip `/AnaSayfa/Login`'e atar ve `_Layout` için `ViewBag.YetkiliBinalar`'ı doldurur. `LoginRateLimiter` + Google Authenticator 2FA (`LoginDogrula` / `Ayarlar` 2FA aksiyonları) + `SifremiUnuttum`/`SifreYenile` destekli.
+2. **Daire paneli** (DaireController) — **Session tabanlı**. `Daire.Login`, `TelefonHelper.Normalize10Hane` (10 hane) + `DaireNo` + 4 haneli `GirisKodu` (PIN) ile doğrular; `LoginRateLimiter` korumalıdır. Opsiyonel `?bina=BinaKullaniciAdi` destekler; aynı telefon+daire no+PIN birden fazla binada eşleşirse `Daire/BinaSec` gösterir.
+3. **Admin paneli** (AdminController) — **Session tabanlı**. `Admin.Login`, `Kullanicilar`'ı `Yetki=="1"` ile kontrol eder ve `Session["AdminID"]` / `Session["KullaniciAdi"]` atar. Google Authenticator 2FA + rate limit destekli.
+4. **MobilApi** — sabit şifre (yukarıda).
 
-> Güvenlik notu (mevcut durum, istenmedikçe "düzeltilmez"): parolalar MD5; auth cookie düz metin; mobil API sabit şifre. Bunlar kod tabanının olduğu gibi gerçekleridir.
+> Güvenlik notu (mevcut durum, istenmedikçe "düzeltilmez"): parolalar MD5; mobil API sabit şifre; `KullaniciBilgileri` çerezi `MachineKey.Protect` imzalıdır (`Sig`).
+
+### 5.1 Çoklu Bina, Dükkan, Sakin Geçmişi ve Veri Yedekleme (`coklu-bina-yapisi`)
+- **Admin çoklu bina & benzersiz kullanıcı adı:** `AdminController.KullaniciAdiKontrol` + `KullaniciEkle` / `KullaniciDuzenle` benzersiz `KullaniciAdi` zorunlu kılar (buton pasifleşir), Select2 çoklu bina (`BinaIDler`) ile `KullaniciBinalar` senkronize edilir. Telefonlar `05XX XXX XX XX` maskelenip `TelefonHelper.Normalize10Hane` ile 10 hane kaydedilir.
+- **Dükkan ayrımı (`DukkanMi` / `DukkanSayisi`):** `AnaSayfa/Sakinler` (`/AnaSayfa/Sakinler?tip=dukkan` ile Dükkan Sakinleri) ve `Dükkan Borçlandır` (`/AnaSayfa/TopluGecmisBorclandir?tip=dukkan`) ayrıdır; dükkan numaraları `1001+` başlar ve `Binalar.DukkanSayisi` ile sınırlıdır. `DonemEkle` yalnızca normal dairelere (`!DukkanMi`) dönem açar. `TopluGecmisBorclandir` dükkan sayfasında yalnızca dükkanlar arasında, ayrıca `Aidat` ve `Ek` için birbirinden bağımsız (`SiraliAyEtiketiBul`) mükerrer dönem kontrolü yapar.
+- **Sakin / Kiracı değişimi & Makbuz arşivi:** `AnaSayfa/SakinDuzenle` formundaki *"Yeni sakin / kiracı geldi"* anahtarı işaretlenirse eski sakin `DaireSakinGecmisi`'ne kapatılır, yeni kayıt açılır ve dairenin 4 haneli `GirisKodu` yenilenir (işaretlenmezse normal düzeltme sayılır). `Daire` panelinde aktif sakin varsa yalnızca `MakbuzTarihi >= BaslangicTarihi` makbuzlar görünür (URL'den eski `MakbuzID` erişimi engellenir). `MakbuzController` PDF çıktısında `MakbuzTarihi`'ne denk gelen `DaireSakinGecmisi` dönemindeki sakinin adını basar.
+- **Bina Veri Yedekleme (`Ayarlar/VeriYedekle`):** `ClosedXML` ile aktif `BinaID`'ye ait 12 sayfalı `.xlsx` (Bina, Daire/Dükkan, Sakin Geçmişi, Kasalar, Aidatlar, Demirbaş-Ekler, Giderler, Tahsilatlar, Makbuzlar, Makbuz Satırları, Peşin Ödemeler, Açılış Bakiyesi) indirir.
 
 ---
 
