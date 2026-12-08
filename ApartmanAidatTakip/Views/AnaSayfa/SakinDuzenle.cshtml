@@ -225,6 +225,23 @@
                             </div>
                         </div>
 
+                        <!-- YENİ SAKİN / KİRACI DEĞİŞİMİ -->
+                        <div class="p-3 rounded-3 border mb-4" style="background: rgba(79, 70, 229, 0.05);">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="YeniSakinMi" name="YeniSakinMi" value="true">
+                                <label class="form-check-label fw-semibold" for="YeniSakinMi">
+                                    Yeni sakin / kiracı geldi (eski makbuzları gizle &amp; PIN yenile)
+                                </label>
+                            </div>
+                            <div class="small text-muted mt-1">
+                                İsim düzeltme veya telefon güncellemesi yapıyorsanız işaretlemeyin. İşaretlerseniz önceki sakin geçmişe taşınır, yeni sakin sadece seçilen tarihten sonraki makbuzları görür.
+                            </div>
+                            <div id="tasinmaTarihiAlani" class="mt-3 d-none">
+                                <label class="form-label-custom">Taşınma / Başlangıç Tarihi</label>
+                                <input type="date" name="TasinmaTarihi" id="TasinmaTarihi" class="form-control" style="border-radius:10px;" value="@DateTime.Now.ToString("yyyy-MM-dd")" />
+                            </div>
+                        </div>
+
                         <div class="row g-3">
                             <div class="col-6">
                                 <a href="/AnaSayfa/Sakinler" class="btn-cancel">İptal Et</a>
@@ -331,8 +348,67 @@
                         </table>
                     </div>
 
+                    <!-- SAKİN / KİRACI GEÇMİŞİ -->
+                    <h6 class="fw-bold mb-2 mt-4 text-primary"><i class="bi bi-clock-history me-2"></i>Sakin / Kiracı Geçmişi</h6>
+                    <div class="table-responsive rounded-3 border">
+                        <table class="table table-hover align-middle mb-0">
+                            <thead class="table-light" style="font-size:0.8rem;">
+                                <tr>
+                                    <th>Ad Soyad</th>
+                                    <th>Telefon</th>
+                                    <th>Dönem</th>
+                                    <th>Durum</th>
+                                </tr>
+                            </thead>
+                            <tbody style="font-size:0.85rem;">
+                                @{
+                                    var gecmis = ViewBag.SakinGecmisi as List<ApartmanAidatTakip.Models.DaireSakinGecmisi> ?? new List<ApartmanAidatTakip.Models.DaireSakinGecmisi>();
+                                }
+                                @if (gecmis.Count > 0)
+                                {
+                                    foreach (var g in gecmis)
+                                    {
+                                        <tr>
+                                            <td class="fw-semibold">@g.AdSoyad</td>
+                                            <td class="text-muted">@ApartmanAidatTakip.Helpers.TelefonHelper.Formatla(g.Telefon)</td>
+                                            <td class="small">
+                                                @g.BaslangicTarihi.ToString("dd.MM.yyyy")
+                                                -
+                                                @(g.BitisTarihi.HasValue ? g.BitisTarihi.Value.ToString("dd.MM.yyyy") : "Devam Ediyor")
+                                            </td>
+                                            <td>
+                                                @if (g.Durum == "A")
+                                                {
+                                                    <span class="badge bg-success">Aktif</span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="badge bg-secondary">Eski Sakin</span>
+                                                }
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                                else
+                                {
+                                    <tr>
+                                        <td colspan="4" class="text-center text-muted py-3">Henüz sakin değişim geçmişi kaydedilmemiş.</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+
                 </div>
             </div>
         </div>
     </div>
 </div>
+
+<script>
+    $(function () {
+        $('#YeniSakinMi').on('change', function () {
+            $('#tasinmaTarihiAlani').toggleClass('d-none', !$(this).is(':checked'));
+        });
+    });
+</script>

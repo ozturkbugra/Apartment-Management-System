@@ -41,22 +41,25 @@ namespace ApartmanAidatTakip.Controllers
             // MakbuzOnayKaldir özelliğinin veritabanındaki durumunu kontrol ediyoruz
             bool kısıtlamaKaldırıldıMı = binaadi?.MakbuzOnayKaldir ?? false;
 
-            if (kısıtlamaKaldırıldıMı)
+            var aktifSakin = db.DaireSakinGecmisis
+                .Where(x => x.DaireID == DaireID && x.Durum == "A")
+                .OrderByDescending(x => x.BaslangicTarihi)
+                .FirstOrDefault();
+
+            var makbuzSorgu = db.Makbuzs.Where(x => x.DaireID == DaireID && x.Durum == "A");
+            if (!kısıtlamaKaldırıldıMı)
             {
-                // Özellik 1 (True) ise: Onaylı olup olmadığına bakmaksızın aktif tüm makbuzları getirir
-                ViewBag.OdenenMakbuzlar = db.Makbuzs
-                    .Where(x => x.DaireID == DaireID && x.Durum == "A")
-                    .OrderByDescending(x => x.MakbuzNo)
-                    .ToList();
+                makbuzSorgu = makbuzSorgu.Where(x => x.OnayliMi == true);
             }
-            else
+            if (aktifSakin != null)
             {
-                // Özellik 0 (False/Null) ise: Eski kural geçerlidir, sadece Onaylı olanları getirir
-                ViewBag.OdenenMakbuzlar = db.Makbuzs
-                    .Where(x => x.DaireID == DaireID && x.Durum == "A" && x.OnayliMi == true)
-                    .OrderByDescending(x => x.MakbuzNo)
-                    .ToList();
+                DateTime baslangic = aktifSakin.BaslangicTarihi.Date;
+                makbuzSorgu = makbuzSorgu.Where(x => x.MakbuzTarihi >= baslangic);
             }
+
+            ViewBag.OdenenMakbuzlar = makbuzSorgu
+                .OrderByDescending(x => x.MakbuzNo)
+                .ToList();
             // --- YENİ MANTIK BİTİŞİ ---
 
             ViewBag.OdenmeyenAidatlar = db.Aidats.Where(x => x.BinaID == binaid && x.DaireNo == b.DaireNo && x.Durum == "A").ToList();
@@ -224,8 +227,18 @@ namespace ApartmanAidatTakip.Controllers
             string binaAdres = Session["BinaAdres"].ToString();
            
 
+            var makbuz = db.Makbuzs.FirstOrDefault(x => x.MakbuzID == MakbuzID && x.BinaID == BinaID && x.DaireID == DaireID && x.Durum == "A");
             var varmi = db.MakbuzSatirs.Where(x => x.BinaID == BinaID && x.MakbuzID == MakbuzID).FirstOrDefault();
-            if (MakbuzID == null || varmi == null)
+            if (MakbuzID == null || makbuz == null || varmi == null)
+            {
+                return RedirectToAction("Index", "Daire");
+            }
+
+            var aktifSakin = db.DaireSakinGecmisis
+                .Where(x => x.DaireID == DaireID && x.Durum == "A")
+                .OrderByDescending(x => x.BaslangicTarihi)
+                .FirstOrDefault();
+            if (aktifSakin != null && makbuz.MakbuzTarihi.HasValue && makbuz.MakbuzTarihi.Value.Date < aktifSakin.BaslangicTarihi.Date)
             {
                 return RedirectToAction("Index", "Daire");
             }

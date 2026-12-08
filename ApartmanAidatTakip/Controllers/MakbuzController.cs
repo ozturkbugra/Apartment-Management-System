@@ -808,12 +808,38 @@ namespace ApartmanAidatTakip.Controllers
             debtorTable.WidthPercentage = 100;
             debtorTable.SetWidths(new float[] { 70, 30 });
 
+            string makbuzSakinAdi = daire.AdSoyad;
+            if (makbuzz != null && makbuzz.MakbuzTarihi.HasValue)
+            {
+                DateTime mTarih = makbuzz.MakbuzTarihi.Value.Date;
+                var donemSakin = db.DaireSakinGecmisis
+                    .Where(x => x.DaireID == daire.DaireID
+                                && x.BaslangicTarihi <= mTarih
+                                && (x.BitisTarihi == null || mTarih < x.BitisTarihi))
+                    .OrderByDescending(x => x.BaslangicTarihi)
+                    .FirstOrDefault();
+                if (donemSakin == null)
+                {
+                    donemSakin = db.DaireSakinGecmisis
+                        .Where(x => x.DaireID == daire.DaireID
+                                    && x.Durum == "P"
+                                    && x.BitisTarihi != null
+                                    && mTarih < x.BitisTarihi)
+                        .OrderBy(x => x.BitisTarihi)
+                        .FirstOrDefault();
+                }
+                if (donemSakin != null && !string.IsNullOrWhiteSpace(donemSakin.AdSoyad))
+                {
+                    makbuzSakinAdi = donemSakin.AdSoyad;
+                }
+            }
+
             // Sol tarafa borçlu bilgileri (Daire No / Ad Soyad / Toplam Borç)
             PdfPCell debtorInfoCellLeft = new PdfPCell();
             debtorInfoCellLeft.Border = PdfPCell.NO_BORDER;
             debtorInfoCellLeft.VerticalAlignment = Element.ALIGN_MIDDLE;
             debtorInfoCellLeft.AddElement(new Paragraph("Daire No: " + daire.DaireNo, subTitleFont));
-            debtorInfoCellLeft.AddElement(new Paragraph("Ad Soyad: " + daire.AdSoyad, subTitleFont));
+            debtorInfoCellLeft.AddElement(new Paragraph("Ad Soyad: " + makbuzSakinAdi, subTitleFont));
             debtorInfoCellLeft.AddElement(new Paragraph("Toplam Borç: " + (daire.Borc ?? 0).ToString("#,##0.##", trCulture) + " TL", subTitleFont));
 
             if (daire.Borc > 0)

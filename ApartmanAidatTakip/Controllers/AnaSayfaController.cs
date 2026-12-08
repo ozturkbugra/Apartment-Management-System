@@ -1016,6 +1016,11 @@ namespace ApartmanAidatTakip.Controllers
             {
                 ViewBag.s = a;
                 ViewBag.EkSakinler = db.DigerDaireSakinleris.Where(x => x.DaireID == id).ToList();
+                ViewBag.SakinGecmisi = db.DaireSakinGecmisis
+                    .Where(x => x.DaireID == id)
+                    .OrderByDescending(x => x.BaslangicTarihi)
+                    .ThenByDescending(x => x.ID)
+                    .ToList();
                 return View();
             }
         }
@@ -1061,7 +1066,7 @@ namespace ApartmanAidatTakip.Controllers
         }
 
         [HttpPost]
-        public ActionResult SakinDuzenle(Daireler daireler, int DaireID)
+        public ActionResult SakinDuzenle(Daireler daireler, int DaireID, bool YeniSakinMi = false, DateTime? TasinmaTarihi = null)
         {
             HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
             int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
@@ -1115,11 +1120,54 @@ namespace ApartmanAidatTakip.Controllers
                     }
                 }
 
+                string normTel = ApartmanAidatTakip.Helpers.TelefonHelper.Normalize10Hane(daireler.Telefon) ?? daireler.Telefon;
+
+                if (YeniSakinMi)
+                {
+                    DateTime baslangic = (TasinmaTarihi ?? DateTime.Now).Date;
+                    var mevcutAktifler = db.DaireSakinGecmisis
+                        .Where(x => x.DaireID == a.DaireID && x.Durum == "A")
+                        .ToList();
+
+                    if (mevcutAktifler.Count == 0 && !string.IsNullOrWhiteSpace(a.AdSoyad))
+                    {
+                        db.DaireSakinGecmisis.Add(new DaireSakinGecmisi
+                        {
+                            DaireID = a.DaireID,
+                            AdSoyad = a.AdSoyad,
+                            Telefon = a.Telefon,
+                            BaslangicTarihi = baslangic.AddDays(-1),
+                            BitisTarihi = baslangic,
+                            Durum = "P"
+                        });
+                    }
+                    else
+                    {
+                        foreach (var eski in mevcutAktifler)
+                        {
+                            eski.BitisTarihi = baslangic;
+                            eski.Durum = "P";
+                        }
+                    }
+
+                    db.DaireSakinGecmisis.Add(new DaireSakinGecmisi
+                    {
+                        DaireID = a.DaireID,
+                        AdSoyad = daireler.AdSoyad,
+                        Telefon = normTel,
+                        BaslangicTarihi = baslangic,
+                        BitisTarihi = null,
+                        Durum = "A"
+                    });
+
+                    a.GirisKodu = RastgelePinUret();
+                }
+
                 a.Aciklama = daireler.Aciklama;
                 a.AdSoyad = daireler.AdSoyad;
                 a.DaireDurum = daireler.DaireDurum;
                 a.TC = daireler.TC;
-                a.Telefon = daireler.Telefon;
+                a.Telefon = normTel;
                 a.YonetimdeMi = daireler.YonetimdeMi;
                 db.SaveChanges();
                 Hareketler hareketler = new Hareketler()
