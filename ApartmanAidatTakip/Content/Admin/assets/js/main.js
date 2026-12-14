@@ -113,20 +113,21 @@
   /**
    * Initiate quill editors
    */
-  if (select('.quill-editor-default')) {
-    new Quill('.quill-editor-default', {
-      theme: 'snow'
-    });
-  }
+  if (typeof Quill !== 'undefined') {
+    if (select('.quill-editor-default')) {
+      new Quill('.quill-editor-default', {
+        theme: 'snow'
+      });
+    }
 
-  if (select('.quill-editor-bubble')) {
-    new Quill('.quill-editor-bubble', {
-      theme: 'bubble'
-    });
-  }
+    if (select('.quill-editor-bubble')) {
+      new Quill('.quill-editor-bubble', {
+        theme: 'bubble'
+      });
+    }
 
-  if (select('.quill-editor-full')) {
-    new Quill(".quill-editor-full", {
+    if (select('.quill-editor-full')) {
+      new Quill(".quill-editor-full", {
       modules: {
         toolbar: [
           [{
@@ -171,11 +172,13 @@
       },
       theme: "snow"
     });
+    }
   }
 
   /**
    * Initiate TinyMCE Editor
    */
+  if (typeof tinymce !== 'undefined' && select('textarea.tinymce-editor')) {
   const useDarkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
   const isSmallScreen = window.matchMedia('(max-width: 1023.5px)').matches;
 
@@ -272,6 +275,7 @@
     content_css: useDarkMode ? 'dark' : 'default',
     content_style: 'body { font-family:Helvetica,Arial,sans-serif; font-size:16px }'
   });
+  }
 
   /**
    * Initiate Bootstrap validation check
@@ -294,15 +298,17 @@
    * Initiate Datatables
    */
   const datatables = select('.datatable', true)
-  datatables.forEach(datatable => {
-    new simpleDatatables.DataTable(datatable);
-  })
+  if (typeof simpleDatatables !== 'undefined') {
+    datatables.forEach(datatable => {
+      new simpleDatatables.DataTable(datatable);
+    })
+  }
 
   /**
    * Autoresize echart charts
    */
   const mainContainer = select('#main');
-  if (mainContainer) {
+  if (mainContainer && typeof echarts !== 'undefined') {
     setTimeout(() => {
       new ResizeObserver(function() {
         select('.echart', true).forEach(getEchart => {

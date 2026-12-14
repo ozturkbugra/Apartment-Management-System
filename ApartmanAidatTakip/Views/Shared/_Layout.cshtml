@@ -46,6 +46,7 @@
     <script src="/Content/Admin/assets/js/darkmode.js"></script>
     <link href="/Content/Admin/assets/css/favorites.css" rel="stylesheet">
     <script src="/Content/Admin/assets/js/favorites.js"></script>
+    <link href="/Content/Admin/assets/css/mobile.css" rel="stylesheet">
 
     <style>
         body {
@@ -485,6 +486,7 @@
 
         </ul>
     </aside>
+    <div class="mobile-sidebar-backdrop" id="mobileSidebarBackdrop"></div>
 
     <main id="main" class="main">
 
@@ -502,7 +504,7 @@
             </div>
         }
 
-        <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div class="d-flex justify-content-between align-items-center mb-3 mb-md-4 flex-wrap gap-2 mobile-topbar-meta">
 
             <div class="text-muted d-flex align-items-center gap-3 small">
                 <div class="d-flex align-items-center">
@@ -526,8 +528,8 @@
                     <span class="small text-muted ms-1 fw-bold">@ViewBag.KalanGun Gün</span>
                 </div>
 
-                <a href="https://www.youtube.com/watch?v=Z5XfSiqd6bA&t=5s" class="btn btn-warning btn-sm text-white shadow-sm d-flex align-items-center gap-2" target="_blank" style="border-radius: 50px; padding: 7px 15px;">
-                    <i class="bi bi-play-circle-fill"></i> <span>Eğitim</span>
+                <a href="https://www.youtube.com/watch?v=Z5XfSiqd6bA&t=5s" class="btn btn-warning btn-sm text-white shadow-sm d-flex align-items-center gap-2" target="_blank" style="border-radius: 50px; padding: 7px 15px;" title="Eğitim Videosu">
+                    <i class="bi bi-play-circle-fill"></i> <span class="d-none d-sm-inline">Eğitim</span>
                 </a>
             </div>
         </div>
@@ -543,14 +545,31 @@
 
     <a href="#" class="back-to-top d-flex align-items-center justify-content-center"><i class="bi bi-arrow-up-short"></i></a>
 
-    <script src="/Content/Admin/assets/vendor/apexcharts/apexcharts.min.js"></script>
+    <nav class="mobile-bottom-nav" aria-label="Mobil Hızlı Menü">
+        <a href="/AnaSayfa" class="mobile-bottom-item @(aktif == "Anasayfa" ? "active" : "")">
+            <i class="bi bi-grid-fill"></i>
+            <span>Ana Sayfa</span>
+        </a>
+        <a href="/TopluMakbuz" class="mobile-bottom-item @(aktif == "TopluMakbuz" || aktif == "Makbuz" ? "active" : "")">
+            <i class="bi bi-receipt"></i>
+            <span>Makbuz</span>
+        </a>
+        <a href="/AnaSayfa/Sakinler" class="mobile-bottom-item @(aktif == "Sakinler" || aktif == "DukkanSakinleri" ? "active" : "")">
+            <i class="bi bi-people-fill"></i>
+            <span>Sakinler</span>
+        </a>
+        <a href="/AnaSayfa/Giderler" class="mobile-bottom-item @(aktif == "Giderler" ? "active" : "")">
+            <i class="bi bi-cash-coin"></i>
+            <span>Giderler</span>
+        </a>
+        <button type="button" id="mobileMenuBtn" class="mobile-bottom-item">
+            <i class="bi bi-list"></i>
+            <span>Menü</span>
+        </button>
+    </nav>
+
     <script src="/Content/Admin/assets/vendor/bootstrap/js/bootstrap.bundle.min.js"></script>
-    <script src="/Content/Admin/assets/vendor/chart.js/chart.umd.js"></script>
-    <script src="/Content/Admin/assets/vendor/echarts/echarts.min.js"></script>
-    <script src="/Content/Admin/assets/vendor/quill/quill.min.js"></script>
     <script src="/Content/Admin/assets/vendor/simple-datatables/simple-datatables.js"></script>
-    <script src="/Content/Admin/assets/vendor/tinymce/tinymce.min.js"></script>
-    <script src="/Content/Admin/assets/vendor/php-email-form/validate.js"></script>
     <script src="/Content/Admin/assets/js/main.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/select2/4.0.13/js/select2.min.js"></script>
 
@@ -660,6 +679,13 @@
                         $(this).hide();
                     }
                 });
+            });
+            $('#mobileSidebarBackdrop').on('click', function () {
+                $('body').removeClass('toggle-sidebar');
+            });
+
+            $('#mobileMenuBtn').on('click', function () {
+                $('body').toggleClass('toggle-sidebar');
             });
         });
     </script>

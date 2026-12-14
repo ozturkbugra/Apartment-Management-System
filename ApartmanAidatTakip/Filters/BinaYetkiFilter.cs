@@ -59,37 +59,59 @@ namespace ApartmanAidatTakip.Filters
                 return;
             }
 
-            using (var db = new AptVTEntities())
+            string cacheKey = "BinaYetki_" + kullaniciId;
+            var cached = HttpRuntime.Cache[cacheKey] as YetkiCacheItem;
+
+            if (cached == null)
             {
-                DateTime simdi = DateTime.Now.Date;
-
-                bool kullaniciAktif = db.Kullanicilars.Any(k => k.KullaniciID == kullaniciId && k.Durum == "A");
-                if (!kullaniciAktif)
+                using (var db = new AptVTEntities())
                 {
-                    CereziTemizleVeYonlendir(filterContext);
-                    return;
+                    db.Configuration.LazyLoadingEnabled = false;
+                    db.Configuration.ProxyCreationEnabled = false;
+
+                    DateTime simdi = DateTime.Now.Date;
+                    bool kullaniciAktif = db.Kullanicilars.AsNoTracking()
+                        .Any(k => k.KullaniciID == kullaniciId && k.Durum == "A");
+
+                    var yetkiliBinalar = kullaniciAktif
+                        ? (from kb in db.KullaniciBinalars.AsNoTracking()
+                           join b in db.Binalars.AsNoTracking() on kb.BinaID equals b.BinaID
+                           where kb.KullaniciID == kullaniciId
+                                 && kb.Durum == "A"
+                                 && b.Durum == "A"
+                                 && b.SozlesmeBitisTarihi >= simdi
+                           orderby b.BinaAdi
+                           select b).ToList()
+                        : new List<Binalar>();
+
+                    cached = new YetkiCacheItem
+                    {
+                        KullaniciAktif = kullaniciAktif,
+                        YetkiliBinalar = yetkiliBinalar
+                    };
+
+                    HttpRuntime.Cache.Insert(cacheKey, cached, null,
+                        DateTime.Now.AddSeconds(60), System.Web.Caching.Cache.NoSlidingExpiration);
                 }
-
-                var yetkiliBinalar = (from kb in db.KullaniciBinalars
-                                      join b in db.Binalars on kb.BinaID equals b.BinaID
-                                      where kb.KullaniciID == kullaniciId
-                                            && kb.Durum == "A"
-                                            && b.Durum == "A"
-                                            && b.SozlesmeBitisTarihi >= simdi
-                                      orderby b.BinaAdi
-                                      select b).ToList();
-
-                if (!yetkiliBinalar.Any(b => b.BinaID == binaId))
-                {
-                    CereziTemizleVeYonlendir(filterContext);
-                    return;
-                }
-
-                filterContext.Controller.ViewBag.YetkiliBinalar = yetkiliBinalar;
-                filterContext.Controller.ViewBag.AktifBinaID = binaId;
             }
 
+            if (!cached.KullaniciAktif || !cached.YetkiliBinalar.Any(b => b.BinaID == binaId))
+            {
+                HttpRuntime.Cache.Remove(cacheKey);
+                CereziTemizleVeYonlendir(filterContext);
+                return;
+            }
+
+            filterContext.Controller.ViewBag.YetkiliBinalar = cached.YetkiliBinalar;
+            filterContext.Controller.ViewBag.AktifBinaID = binaId;
+
             base.OnActionExecuting(filterContext);
+        }
+
+        private class YetkiCacheItem
+        {
+            public bool KullaniciAktif { get; set; }
+            public List<Binalar> YetkiliBinalar { get; set; }
         }
 
         private static void CereziTemizleVeYonlendir(ActionExecutingContext filterContext)

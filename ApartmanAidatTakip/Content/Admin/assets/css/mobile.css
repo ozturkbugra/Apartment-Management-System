@@ -1,0 +1,275 @@
+/* ============================================================
+   Mobil & Tablet Uyumluluk Katmanı
+   Masaüstü görünümünü bozmadan yalnızca <1200px / <992px / <768px
+   ekranlarda telefon kullanımını kolaylaştırır.
+   ============================================================ */
+
+/* Masaüstünde mobil alt menü ve backdrop gizli */
+.mobile-bottom-nav,
+.mobile-sidebar-backdrop {
+    display: none;
+}
+
+/* ============================================================
+   Tablet & Mobil (< 1200px): Sidebar Backdrop & Geçiş
+   ============================================================ */
+@media (max-width: 1199.98px) {
+    .sidebar {
+        transition: left 0.25s ease;
+        z-index: 997;
+    }
+
+    .mobile-sidebar-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.45);
+        backdrop-filter: blur(2px);
+        -webkit-backdrop-filter: blur(2px);
+        z-index: 995;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.25s ease;
+    }
+
+    body.toggle-sidebar .mobile-sidebar-backdrop {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    /* Sidebar açıkken arka plan kaymasın */
+    body.toggle-sidebar {
+        overflow: hidden;
+    }
+}
+
+/* ============================================================
+   Alt Navigasyon Barı (< 992px)
+   ============================================================ */
+@media (max-width: 991.98px) {
+    .mobile-bottom-nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-around;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 990;
+        height: calc(62px + env(safe-area-inset-bottom, 0px));
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        background: rgba(255, 255, 255, 0.96);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-top: 1px solid #e9ecef;
+        box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.06);
+    }
+
+    .mobile-bottom-item {
+        flex: 1 1 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        height: 54px;
+        text-decoration: none;
+        color: #64748b;
+        font-size: 0.7rem;
+        font-weight: 600;
+        background: transparent;
+        border: 0;
+        padding: 4px 2px;
+        border-radius: 10px;
+        transition: color 0.15s ease, background-color 0.15s ease;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .mobile-bottom-item i {
+        font-size: 1.25rem;
+        line-height: 1.1;
+    }
+
+    .mobile-bottom-item.active,
+    .mobile-bottom-item:active {
+        color: #4154f1;
+    }
+
+    .mobile-bottom-item.active {
+        background: rgba(65, 84, 241, 0.08);
+    }
+
+    /* İçerik ve footer alt menünün altında kalmasın */
+    #main {
+        padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    #footer {
+        margin-bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .back-to-top {
+        bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+        right: 12px !important;
+    }
+
+    /* Dark mode uyumu */
+    html.dark-mode .mobile-bottom-nav {
+        background: rgba(27, 31, 42, 0.96);
+        border-top-color: var(--dm-border, #2c3242);
+        box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    html.dark-mode .mobile-bottom-item {
+        color: var(--dm-muted, #9aa3b2);
+    }
+
+    html.dark-mode .mobile-bottom-item.active,
+    html.dark-mode .mobile-bottom-item:active {
+        color: var(--dm-primary, #6d8bff);
+    }
+
+    html.dark-mode .mobile-bottom-item.active {
+        background: rgba(109, 139, 255, 0.12);
+    }
+}
+
+/* ============================================================
+   Telefon Ekranları (< 768px): Header, Kartlar, Tablolar, Formlar
+   ============================================================ */
+@media (max-width: 767.98px) {
+    /* Header sadeleştirme & dokunma hedefleri */
+    .header {
+        height: 60px !important;
+        padding-left: 10px !important;
+        padding-right: 10px !important;
+    }
+
+    .header .toggle-sidebar-btn {
+        font-size: 1.6rem;
+        padding: 6px 8px;
+        margin-left: 4px;
+    }
+
+    .header-nav .nav-icon,
+    #darkModeToggle,
+    #favToggle {
+        min-width: 38px;
+        min-height: 38px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 6px !important;
+    }
+
+    .header-nav .nav-item.pe-3 {
+        padding-right: 4px !important;
+    }
+
+    .header .search-bar.search-bar-show {
+        top: 60px !important;
+        padding: 10px 12px !important;
+    }
+
+    /* Ana içerik boşlukları */
+    #main {
+        margin-top: 60px !important;
+        padding: 14px 12px calc(82px + env(safe-area-inset-bottom, 0px)) 12px !important;
+    }
+
+    .pagetitle h1 {
+        font-size: 1.25rem !important;
+    }
+
+    .duyuru-bar {
+        padding: 8px 12px !important;
+        font-size: 0.85rem;
+        margin-bottom: 14px !important;
+    }
+
+    /* Üst bina & lisans satırı */
+    .mobile-topbar-meta {
+        font-size: 0.8rem;
+    }
+
+    .phone-battery-wrapper {
+        padding: 4px 10px !important;
+        gap: 6px !important;
+    }
+
+    .battery-shell {
+        width: 30px !important;
+        height: 15px !important;
+    }
+
+    /* Kartlar ve özet rakamlar */
+    .card-body,
+    .table-card {
+        padding: 1rem !important;
+    }
+
+    .gradient-card .card-body {
+        padding: 1.15rem !important;
+    }
+
+    .stat-amount {
+        font-size: 1.5rem !important;
+    }
+
+    .bg-icon-overlay {
+        font-size: 5.5rem !important;
+    }
+
+    /* Tablolar: yatay kaydırma yumuşaklığı ve kompakt hücreler */
+    .table-responsive {
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .table th,
+    .table td {
+        padding: 0.5rem 0.55rem !important;
+        font-size: 0.82rem;
+        vertical-align: middle;
+    }
+
+    /* simple-datatables mobil düzeni */
+    .dataTable-top,
+    .dataTable-bottom {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 8px;
+        padding: 8px 0 !important;
+    }
+
+    .dataTable-search,
+    .dataTable-input {
+        width: 100% !important;
+    }
+
+    /* iOS Safari input odaklanınca otomatik yakınlaştırmayı önle + rahat dokunma */
+    input.form-control,
+    select.form-select,
+    textarea.form-control {
+        font-size: 16px !important;
+        min-height: 42px;
+    }
+
+    .select2-container .select2-selection--single {
+        min-height: 42px !important;
+        display: flex !important;
+        align-items: center !important;
+    }
+
+    .select2-container--default .select2-selection--single .select2-selection__arrow {
+        height: 40px !important;
+    }
+
+    /* Modal & dropdown taşma önleme */
+    .modal-dialog {
+        margin: 0.5rem;
+    }
+
+    .header-nav .dropdown-menu {
+        max-width: calc(100vw - 20px);
+    }
+}

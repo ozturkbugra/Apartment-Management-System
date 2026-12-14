@@ -21,7 +21,12 @@ namespace ApartmanAidatTakip.Controllers
         {
             HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
             int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
-            var tarih = db.Binalars.Where(x => x.BinaID == BinaID).FirstOrDefault();
+            var yetkiliBinalar = ViewBag.YetkiliBinalar as System.Collections.Generic.List<Binalar>;
+            var tarih = yetkiliBinalar != null ? yetkiliBinalar.FirstOrDefault(x => x.BinaID == BinaID) : null;
+            if (tarih == null)
+            {
+                tarih = db.Binalars.AsNoTracking().FirstOrDefault(x => x.BinaID == BinaID);
+            }
             DateTime Lisans = Convert.ToDateTime(tarih.SozlesmeBitisTarihi);
             DateTime Bugun = DateTime.Now.Date;
             // Tarihleri çıkararak farkı hesapla
