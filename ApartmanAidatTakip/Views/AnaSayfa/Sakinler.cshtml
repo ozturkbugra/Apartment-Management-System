@@ -151,6 +151,61 @@
         color: #991b1b;
     }
 
+    /* PIN Kodu Rozeti */
+    .pin-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #eef2ff;
+        color: #312e81;
+        border: 1px solid #c7d2fe;
+        border-radius: 999px;
+        padding: 3px 5px 3px 10px;
+        font-size: 0.78rem;
+        line-height: 1.2;
+        box-shadow: 0 1px 2px rgba(79, 70, 229, 0.08);
+    }
+
+        .pin-chip .pin-icon {
+            color: #4f46e5;
+            font-size: 0.8rem;
+        }
+
+        .pin-chip .pin-label {
+            color: #6366f1;
+            font-weight: 600;
+            font-size: 0.7rem;
+            letter-spacing: 0.4px;
+            text-transform: uppercase;
+        }
+
+        .pin-chip .pin-value {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+            font-weight: 700;
+            font-size: 0.82rem;
+            letter-spacing: 1px;
+            color: #1e1b4b;
+        }
+
+    .pin-refresh-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: #e0e7ff;
+        color: #4338ca;
+        text-decoration: none;
+        transition: background-color 0.2s ease, color 0.2s ease, transform 0.25s ease;
+    }
+
+        .pin-refresh-btn:hover {
+            background: #4f46e5;
+            color: #ffffff;
+            transform: rotate(90deg);
+        }
+
     /* Form Inputları */
     .form-floating-custom .form-control {
         border-radius: 10px;
@@ -249,6 +304,12 @@
     html.dark-mode .modern-table tbody tr:hover { background: rgba(109,139,255,0.08) !important; }
     html.dark-mode .pagination-custom button { background: var(--dm-surface-2) !important; border-color: var(--dm-border) !important; color: var(--dm-text) !important; }
     html.dark-mode .pagination-custom button.active { background: var(--dm-primary) !important; border-color: var(--dm-primary) !important; color: #fff !important; }
+    html.dark-mode .pin-chip { background: rgba(59, 130, 246, 0.16) !important; border-color: rgba(96, 165, 250, 0.4) !important; color: #dbeafe !important; box-shadow: none !important; }
+    html.dark-mode .pin-chip .pin-icon,
+    html.dark-mode .pin-chip .pin-label { color: #93c5fd !important; }
+    html.dark-mode .pin-chip .pin-value { color: #eff6ff !important; }
+    html.dark-mode .pin-refresh-btn { background: rgba(59, 130, 246, 0.25) !important; color: #93c5fd !important; }
+    html.dark-mode .pin-refresh-btn:hover { background: #3b82f6 !important; color: #ffffff !important; }
 </style>
 
 <div class="container-fluid py-4">
@@ -375,13 +436,15 @@
                             <td>
                                 <div class="small fw-semibold text-dark"><i class="bi bi-telephone me-1"></i> @formatliTelefon</div>
                                 <div class="small text-muted mt-1"><i class="bi bi-card-heading me-1"></i> @item.TC</div>
-                                <div class="small mt-1 d-flex align-items-center gap-2">
-                                    <span class="badge pin-badge">
-                                        <i class="bi bi-key-fill me-1"></i>PIN: @(string.IsNullOrEmpty(item.GirisKodu) ? "----" : item.GirisKodu)
+                                <div class="mt-2">
+                                    <span class="pin-chip">
+                                        <i class="bi bi-key-fill pin-icon"></i>
+                                        <span class="pin-label">PIN</span>
+                                        <span class="pin-value">@(string.IsNullOrEmpty(item.GirisKodu) ? "----" : item.GirisKodu)</span>
+                                        <a href="/AnaSayfa/PinYenile/@item.DaireID" class="pin-refresh-btn" title="PIN Yenile" onclick="return confirm('Bu dairenin giriş PIN kodu yenilensin mi?');">
+                                            <i class="bi bi-arrow-clockwise"></i>
+                                        </a>
                                     </span>
-                                    <a href="/AnaSayfa/PinYenile/@item.DaireID" class="pin-refresh-link small" title="PIN Yenile" onclick="return confirm('Bu dairenin giriş PIN kodu yenilensin mi?');">
-                                        <i class="bi bi-arrow-clockwise"></i>
-                                    </a>
                                 </div>
                             </td>
                             <td>
