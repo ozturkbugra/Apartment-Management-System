@@ -215,7 +215,8 @@
             <table id="tahsilatTablosu" class="table table-modern align-middle mb-0 datatable">
                 <thead>
                     <tr>
-                        <th class="ps-4">TARİH</th>
+                        <th class="ps-4">TAHSİLAT TARİHİ</th>
+                        <th>İŞLEM TARİHİ</th>
                         <th>Makbuz No</th>
                         <th>TÜR</th>
                         <th>Açıklama</th>
@@ -233,6 +234,8 @@
                                     <span class="date-year">@item.TahsilatTarih.ToString("MMM yyyy")</span>
                                 </div>
                             </td>
+
+                            <td class="text-muted small">@(item.IslemTarihi != null ? ((DateTime)item.IslemTarihi).ToString("dd.MM.yyyy HH:mm") : "-")</td>
 
                             <td class="fw-bold text-muted">#@item.TahsilatNo</td>
 
@@ -361,6 +364,16 @@
                         <label class="form-label text-muted small fw-bold text-uppercase">Açıklama</label>
                         <input type="text" name="TahsilatAciklama" class="form-control" maxlength="500" required placeholder="Örn: Nisan Ayı Aidatı" />
                     </div>
+                    @{
+                        var aralikTahsilat = ViewBag.TarihAralik as ApartmanAidatTakip.Helpers.DonemTarihAraligi;
+                        string tMinStr = aralikTahsilat != null ? aralikTahsilat.MinTarih.ToString("yyyy-MM-dd") : DateTime.Now.ToString("yyyy-MM-01");
+                        string tMaxStr = aralikTahsilat != null ? aralikTahsilat.MaxTarih.ToString("yyyy-MM-dd") : DateTime.Now.ToString("yyyy-MM-dd");
+                        string tVarsayilanStr = aralikTahsilat != null ? aralikTahsilat.VarsayilanTarih.ToString("yyyy-MM-dd") : DateTime.Now.ToString("yyyy-MM-dd");
+                    }
+                    <div class="mb-3">
+                        <label class="form-label text-muted small fw-bold text-uppercase">Tahsilat Tarihi</label>
+                        <input type="date" name="TahsilatTarih" class="form-control form-control-lg" value="@tVarsayilanStr" min="@tMinStr" max="@tMaxStr" required />
+                    </div>
                     <div class="mb-3">
                         <label class="form-label text-muted small fw-bold text-uppercase">Tutar</label>
                         <div class="input-group input-group-lg">
@@ -404,6 +417,16 @@
                     <div class="mb-3">
                         <label class="form-label text-muted small fw-bold text-uppercase">Açıklama</label>
                         <input type="text" name="TahsilatAciklama" id="update_TahsilatAciklama" class="form-control" maxlength="500" required />
+                    </div>
+                    @{
+                        var aralikTahsilat = ViewBag.TarihAralik as ApartmanAidatTakip.Helpers.DonemTarihAraligi;
+                        string tMinStr = aralikTahsilat != null ? aralikTahsilat.MinTarih.ToString("yyyy-MM-dd") : DateTime.Now.ToString("yyyy-MM-01");
+                        string tMaxStr = aralikTahsilat != null ? aralikTahsilat.MaxTarih.ToString("yyyy-MM-dd") : DateTime.Now.ToString("yyyy-MM-dd");
+                        string tVarsayilanStr = aralikTahsilat != null ? aralikTahsilat.VarsayilanTarih.ToString("yyyy-MM-dd") : DateTime.Now.ToString("yyyy-MM-dd");
+                    }
+                    <div class="mb-3">
+                        <label class="form-label text-muted small fw-bold text-uppercase">Tahsilat Tarihi</label>
+                        <input type="date" name="TahsilatTarih" class="form-control form-control-lg" value="@tVarsayilanStr" min="@tMinStr" max="@tMaxStr" required />
                     </div>
                     <div class="mb-3">
                         <label class="form-label text-muted small fw-bold text-uppercase">Tutar</label>

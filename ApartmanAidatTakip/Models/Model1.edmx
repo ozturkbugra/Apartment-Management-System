@@ -108,6 +108,7 @@
           <Property Name="BinaID" Type="int" />
           <Property Name="Durum" Type="nvarchar" MaxLength="1" />
           <Property Name="SabitGiderID" Type="int" />
+          <Property Name="IslemTarihi" Type="datetime" />
         </EntityType>
         <EntityType Name="SabitGider">
           <Key>
@@ -179,6 +180,7 @@
           <Property Name="Aciklama" Type="nvarchar" MaxLength="500" />
           <Property Name="Durum" Type="nvarchar" MaxLength="10" />
           <Property Name="OnayliMi" Type="bit" />
+          <Property Name="IslemTarihi" Type="datetime" />
         </EntityType>
         <EntityType Name="MakbuzSatir">
           <Key>
@@ -267,6 +269,7 @@
           <Property Name="BinaID" Type="int" />
           <Property Name="Durum" Type="nvarchar" MaxLength="1" />
           <Property Name="DemirbasMi" Type="bit" />
+          <Property Name="IslemTarihi" Type="datetime" />
         </EntityType>
         <!--Errors Found During Generation:
 warning 6002: The table/view 'aptmhs25122025.dbo.AidatView' does not have a primary key defined. The key has been inferred and the definition was created as a read-only table/view.-->
@@ -316,6 +319,7 @@ warning 6002: The table/view 'aptmhs25122025.dbo.GiderView' does not have a prim
           <Property Name="GiderID" Type="int" Nullable="false" />
           <Property Name="BinaAdi" Type="nvarchar(max)" />
           <Property Name="GiderNo" Type="int" />
+          <Property Name="IslemTarihi" Type="datetime" />
         </EntityType>
         <!--Errors Found During Generation:
 warning 6002: The table/view 'aptmhs25122025.dbo.HareketView' does not have a primary key defined. The key has been inferred and the definition was created as a read-only table/view.-->
@@ -418,6 +422,7 @@ warning 6002: The table/view 'aptmhs25122025.dbo.MakbuzView' does not have a pri
           <Property Name="TC" Type="nvarchar" MaxLength="11" />
           <Property Name="DaireDurum" Type="nvarchar" MaxLength="10" />
           <Property Name="Borc" Type="decimal" Precision="18" Scale="2" />
+          <Property Name="IslemTarihi" Type="datetime" />
         </EntityType>
         <!--Errors Found During Generation:
 warning 6002: The table/view 'aptmhs25122025.dbo.PesinOdemelerView' does not have a primary key defined. The key has been inferred and the definition was created as a read-only table/view.-->
@@ -455,6 +460,7 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
           <Property Name="Durum" Type="nvarchar" MaxLength="1" />
           <Property Name="TahsilatNo" Type="int" />
           <Property Name="DemirbasMi" Type="bit" />
+          <Property Name="IslemTarihi" Type="datetime" />
         </EntityType>
         <EntityContainer Name="AptVTModelStoreContainer">
           <EntitySet Name="AcilisBakiye" EntityType="Self.AcilisBakiye" Schema="dbo" store:Type="Tables" />
@@ -516,7 +522,8 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
     [GiderView].[GiderAciklama] AS [GiderAciklama], 
     [GiderView].[GiderID] AS [GiderID], 
     [GiderView].[BinaAdi] AS [BinaAdi], 
-    [GiderView].[GiderNo] AS [GiderNo]
+    [GiderView].[GiderNo] AS [GiderNo], 
+    [GiderView].[IslemTarihi] AS [IslemTarihi]
     FROM [dbo].[GiderView] AS [GiderView]</DefiningQuery>
           </EntitySet>
           <EntitySet Name="HareketView" EntityType="Self.HareketView" store:Type="Views" store:Schema="dbo">
@@ -600,7 +607,8 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
     [MakbuzView].[Telefon] AS [Telefon], 
     [MakbuzView].[TC] AS [TC], 
     [MakbuzView].[DaireDurum] AS [DaireDurum], 
-    [MakbuzView].[Borc] AS [Borc]
+    [MakbuzView].[Borc] AS [Borc], 
+    [MakbuzView].[IslemTarihi] AS [IslemTarihi]
     FROM [dbo].[MakbuzView] AS [MakbuzView]</DefiningQuery>
           </EntitySet>
           <EntitySet Name="PesinOdemelerView" EntityType="Self.PesinOdemelerView" store:Type="Views" store:Schema="dbo">
@@ -628,7 +636,8 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
     [TahsilatView].[BinaAdi] AS [BinaAdi], 
     [TahsilatView].[Durum] AS [Durum], 
     [TahsilatView].[TahsilatNo] AS [TahsilatNo], 
-    [TahsilatView].[DemirbasMi] AS [DemirbasMi]
+    [TahsilatView].[DemirbasMi] AS [DemirbasMi], 
+    [TahsilatView].[IslemTarihi] AS [IslemTarihi]
     FROM [dbo].[TahsilatView] AS [TahsilatView]</DefiningQuery>
           </EntitySet>
         </EntityContainer>
@@ -691,6 +700,7 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
           <Property Name="Durum" Type="String" MaxLength="1" FixedLength="false" Unicode="true" />
           <Property Name="GiderNo" Type="Int32" />
           <Property Name="SabitGiderID" Type="Int32" />
+          <Property Name="IslemTarihi" Type="DateTime" Precision="3" />
         </EntityType>
         <EntityType Name="SabitGider">
           <Key>
@@ -749,6 +759,7 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
           <Property Name="Aciklama" Type="String" MaxLength="500" FixedLength="false" Unicode="true" />
           <Property Name="Durum" Type="String" MaxLength="10" FixedLength="false" Unicode="true" />
           <Property Name="OnayliMi" Type="Boolean" />
+          <Property Name="IslemTarihi" Type="DateTime" Precision="3" />
         </EntityType>
         <EntityType Name="Tahsilat">
           <Key>
@@ -762,6 +773,7 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
           <Property Name="Durum" Type="String" MaxLength="1" FixedLength="false" Unicode="true" />
           <Property Name="TahsilatNo" Type="Int32" />
           <Property Name="DemirbasMi" Type="Boolean" />
+          <Property Name="IslemTarihi" Type="DateTime" Precision="3" />
         </EntityType>
         <EntityType Name="AidatView">
           <Key>
@@ -805,6 +817,7 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
           <Property Name="GiderID" Type="Int32" Nullable="false" />
           <Property Name="BinaAdi" Type="String" MaxLength="Max" FixedLength="false" Unicode="true" />
           <Property Name="GiderNo" Type="Int32" />
+          <Property Name="IslemTarihi" Type="DateTime" Precision="3" />
         </EntityType>
         <EntityType Name="HareketView">
           <Key>
@@ -854,6 +867,7 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
           <Property Name="TC" Type="String" MaxLength="11" FixedLength="false" Unicode="true" />
           <Property Name="DaireDurum" Type="String" MaxLength="10" FixedLength="false" Unicode="true" />
           <Property Name="Borc" Type="Decimal" Precision="18" Scale="2" />
+          <Property Name="IslemTarihi" Type="DateTime" Precision="3" />
         </EntityType>
         <EntityContainer Name="AptVTEntities" annotation:LazyLoadingEnabled="true">
           <EntitySet Name="Aidats" EntityType="Self.Aidat" />
@@ -1018,6 +1032,7 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
           <Property Name="Durum" Type="String" MaxLength="1" FixedLength="false" Unicode="true" />
           <Property Name="TahsilatNo" Type="Int32" />
           <Property Name="DemirbasMi" Type="Boolean" />
+          <Property Name="IslemTarihi" Type="DateTime" Precision="3" />
         </EntityType>
         <EntityType Name="PesinOdemeler">
           <Key>
@@ -1164,6 +1179,7 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
                 <ScalarProperty Name="BinaID" ColumnName="BinaID" />
                 <ScalarProperty Name="Durum" ColumnName="Durum" />
                 <ScalarProperty Name="SabitGiderID" ColumnName="SabitGiderID" />
+                <ScalarProperty Name="IslemTarihi" ColumnName="IslemTarihi" />
               </MappingFragment>
             </EntityTypeMapping>
           </EntitySetMapping>
@@ -1227,6 +1243,7 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
                 <ScalarProperty Name="MakbuzTarihi" ColumnName="MakbuzTarihi" />
                 <ScalarProperty Name="Aciklama" ColumnName="Aciklama" />
                 <ScalarProperty Name="Durum" ColumnName="Durum" />
+                <ScalarProperty Name="IslemTarihi" ColumnName="IslemTarihi" />
               </MappingFragment>
             </EntityTypeMapping>
           </EntitySetMapping>
@@ -1241,6 +1258,7 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
                 <ScalarProperty Name="TahsilatTarih" ColumnName="TahsilatTarih" />
                 <ScalarProperty Name="BinaID" ColumnName="BinaID" />
                 <ScalarProperty Name="Durum" ColumnName="Durum" />
+                <ScalarProperty Name="IslemTarihi" ColumnName="IslemTarihi" />
               </MappingFragment>
             </EntityTypeMapping>
           </EntitySetMapping>
@@ -1287,6 +1305,7 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
                 <ScalarProperty Name="GiderAciklama" ColumnName="GiderAciklama" />
                 <ScalarProperty Name="GiderID" ColumnName="GiderID" />
                 <ScalarProperty Name="BinaAdi" ColumnName="BinaAdi" />
+                <ScalarProperty Name="IslemTarihi" ColumnName="IslemTarihi" />
               </MappingFragment>
             </EntityTypeMapping>
           </EntitySetMapping>
@@ -1337,6 +1356,7 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
                 <ScalarProperty Name="MakbuzTarihi" ColumnName="MakbuzTarihi" />
                 <ScalarProperty Name="Aciklama" ColumnName="Aciklama" />
                 <ScalarProperty Name="Durum" ColumnName="Durum" />
+                <ScalarProperty Name="IslemTarihi" ColumnName="IslemTarihi" />
               </MappingFragment>
             </EntityTypeMapping>
           </EntitySetMapping>
@@ -1475,6 +1495,7 @@ warning 6002: The table/view 'aptmhs25122025.dbo.TahsilatView' does not have a p
                 <ScalarProperty Name="TahsilatTutar" ColumnName="TahsilatTutar" />
                 <ScalarProperty Name="TahsilatAciklama" ColumnName="TahsilatAciklama" />
                 <ScalarProperty Name="TahsilatID" ColumnName="TahsilatID" />
+                <ScalarProperty Name="IslemTarihi" ColumnName="IslemTarihi" />
               </MappingFragment>
             </EntityTypeMapping>
           </EntitySetMapping>

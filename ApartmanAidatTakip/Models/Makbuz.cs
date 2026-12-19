@@ -23,5 +23,6 @@ namespace ApartmanAidatTakip.Models
         public string Aciklama { get; set; }
         public string Durum { get; set; }
         public Nullable<bool> OnayliMi { get; set; }
+        public Nullable<System.DateTime> IslemTarihi { get; set; }
     }
 }

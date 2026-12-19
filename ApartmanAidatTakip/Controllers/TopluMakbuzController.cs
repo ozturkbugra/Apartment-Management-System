@@ -1,4 +1,5 @@
-﻿using ApartmanAidatTakip.Models;
+﻿using ApartmanAidatTakip.Helpers;
+using ApartmanAidatTakip.Models;
 using System;
 using System.Collections.Generic;
 using System.Data.Entity;
@@ -81,16 +82,7 @@ namespace ApartmanAidatTakip.Controllers
         {
             HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
             int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
-            var makbuzliste = db.Makbuzs.Where(x => x.BinaID == BinaID && x.Durum == "A").OrderBy(x => x.MakbuzID).ToList();
-
-            int mno = 0;
-            foreach (var item in makbuzliste)
-            {
-
-                item.MakbuzNo = mno + 1;
-                mno++;
-            }
-            db.SaveChanges();
+            DonemTarihHelper.MakbuzNoDuzenle(db, BinaID);
         }
 
         public void borcduzenle(int DaireID)
@@ -117,6 +109,9 @@ namespace ApartmanAidatTakip.Controllers
 
             HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
             int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
+            var aralik = DonemTarihHelper.AktifIslemAraligi(db, BinaID);
+            ViewBag.TarihAralik = aralik;
+            ViewBag.BorcluDaireler = db.Dairelers.AsNoTracking().Where(x => x.BinaID == BinaID).OrderBy(x => x.DaireNo).ToList();
 
             if (daireno != null)
             {
@@ -135,13 +130,24 @@ namespace ApartmanAidatTakip.Controllers
                 ViewBag.Borc = db.Dairelers.Where(x => x.DaireNo == daireno && x.BinaID == BinaID).Select(x => x.Borc).FirstOrDefault();
                 var dairebilgi = db.Dairelers.Where(x => x.DaireNo == daireno && x.BinaID == BinaID).FirstOrDefault();
                 ViewBag.b = dairebilgi;
-                ViewBag.Makbuzlar = db.Makbuzs.Where(x => x.DaireID == dairebilgi.DaireID && x.BinaID == BinaID && x.Durum == "A").OrderByDescending(x=> x.MakbuzID).ToList();
+                ViewBag.Makbuzlar = db.Makbuzs.Where(x => x.DaireID == dairebilgi.DaireID && x.BinaID == BinaID && x.Durum == "A").OrderByDescending(x => x.MakbuzNo).ToList();
+            }
+            else
+            {
+                ViewBag.AktifMakbuzlar = db.MakbuzViews.AsNoTracking()
+                    .Where(x => x.BinaID == BinaID && x.Durum == "A" && x.MakbuzTarihi >= aralik.MinTarih && x.MakbuzTarihi <= aralik.MaxTarih)
+                    .OrderByDescending(x => x.MakbuzNo)
+                    .ToList();
+                ViewBag.SilinenMakbuzlar = db.MakbuzViews.AsNoTracking()
+                    .Where(x => x.BinaID == BinaID && x.Durum == "P")
+                    .OrderByDescending(x => x.MakbuzID)
+                    .ToList();
             }
 
             return View();
         }
         [HttpPost]
-        public ActionResult Olustur(int[] SecilenAidatlar, int[] SecilenEkler, int daireID, string odenecekTutar = null)
+        public ActionResult Olustur(int[] SecilenAidatlar, int[] SecilenEkler, int daireID, string odenecekTutar = null, DateTime? MakbuzTarihi = null)
         {
             // ... (Giriş kontrolleri aynı kalsın) ...
             if (Request.Cookies["KullaniciBilgileri"] == null) return RedirectToAction("Login", "AnaSayfa");
@@ -156,6 +162,12 @@ namespace ApartmanAidatTakip.Controllers
 
             var dairesorgu = db.Dairelers.FirstOrDefault(x => x.DaireID == daireID);
             if (dairesorgu == null) return RedirectToAction("Index");
+
+            if (!DonemTarihHelper.TarihDogrula(db, BinaID, MakbuzTarihi, out DateTime gecerliTarih, out string tarihHata))
+            {
+                TempData["Hata"] = tarihHata;
+                return RedirectToAction("Index", new { daireno = dairesorgu.DaireNo });
+            }
 
             using (var tran = db.Database.BeginTransaction())
             {
@@ -232,7 +244,8 @@ namespace ApartmanAidatTakip.Controllers
                             BinaID = BinaID,
                             DaireID = daireID,
                             MabuzTutar = makbuzTutari,
-                            MakbuzTarihi = DateTime.Now,
+                            MakbuzTarihi = gecerliTarih,
+                            IslemTarihi = DateTime.Now,
                             Durum = "A",
                             OnayliMi = false
                         };
@@ -278,6 +291,7 @@ namespace ApartmanAidatTakip.Controllers
                         }
 
                         tran.Commit();
+                        MakbuzNoDuzenle();
                         TempData["Basarili"] = "Makbuz başarıyla oluşturuldu.";
                     }
                     else
@@ -304,7 +318,8 @@ namespace ApartmanAidatTakip.Controllers
                             BinaID = BinaID,
                             DaireID = daireID,
                             MabuzTutar = makbuzTutari,
-                            MakbuzTarihi = DateTime.Now,
+                            MakbuzTarihi = gecerliTarih,
+                            IslemTarihi = DateTime.Now,
                             Durum = "A",
                             OnayliMi = false
                         };
@@ -362,6 +377,7 @@ namespace ApartmanAidatTakip.Controllers
                         }
 
                         tran.Commit();
+                        MakbuzNoDuzenle();
                         TempData["Basarili"] = "Kısmi tahsilat makbuzu oluşturuldu. (" + odenen.ToString("N2", new System.Globalization.CultureInfo("tr-TR")) + " TL)";
                     }
                 }
@@ -406,20 +422,19 @@ namespace ApartmanAidatTakip.Controllers
 
             // --- BUNDAN SONRASI MEVCUT YAPINIZIN BİREBİR AYNISIDIR (HİÇBİR ŞEY BOZULMADI) ---
 
-            int AyKontrol = DateTime.Now.Month;
-            int YilKontrol = DateTime.Now.Year;
+            var aralik = DonemTarihHelper.AktifIslemAraligi(db, BinaID);
 
-            if (makbuz.MakbuzTarihi.Value.Month != AyKontrol || makbuz.MakbuzTarihi.Value.Year != YilKontrol)
+            if (!makbuz.MakbuzTarihi.HasValue || makbuz.MakbuzTarihi.Value < aralik.MinTarih || makbuz.MakbuzTarihi.Value > aralik.MaxTarih)
             {
-                TempData["Hata"] = "Bulunduğunuz Dönem dışındaki verileri silemezsiniz";
+                TempData["Hata"] = "Aktif dönem dışındaki verileri silemezsiniz";
                 return RedirectToAction("Index", "TopluMakbuz");
             }
 
             try
             {
-                if (Session["DonemSorgu"].ToString() == "0")
+                if (!aralik.DonemVar)
                 {
-                    TempData["Hata"] = DateTime.Now.ToString("MMMM") + " Dönemini eklemediğiniz için bu işlemi yapamazsınız";
+                    TempData["Hata"] = "Henüz dönem eklenmediği için bu işlemi yapamazsınız";
                     return RedirectToAction("Index", "TopluMakbuz");
                 }
 

@@ -157,24 +157,76 @@
         vertical-align: middle;
         border-bottom: 1px solid #f1f5f9;
     }
+
+    /* Select2 Modern Görünüm (Light + Dark Mode) */
+    .search-card .select2-container {
+        width: 100% !important;
+    }
+    .search-card .select2-container--default .select2-selection--single {
+        height: 46px;
+        border: 2px solid #e2e8f0;
+        border-radius: 12px;
+        padding: 7px 14px;
+        background-color: #ffffff;
+        display: flex;
+        align-items: center;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .search-card .select2-container--default.select2-container--focus .select2-selection--single,
+    .search-card .select2-container--default.select2-container--open .select2-selection--single {
+        border-color: #4154f1;
+        box-shadow: 0 0 0 3px rgba(65, 84, 241, 0.12);
+    }
+    .search-card .select2-container--default .select2-selection--single .select2-selection__rendered {
+        color: #1e293b;
+        font-weight: 500;
+        padding-left: 0;
+        line-height: 28px;
+    }
+    .search-card .select2-container--default .select2-selection--single .select2-selection__arrow {
+        height: 42px;
+        right: 10px;
+    }
+    html.dark-mode .search-card .select2-container--default .select2-selection--single {
+        background-color: var(--dm-surface-2);
+        border-color: var(--dm-border);
+    }
+    html.dark-mode .search-card .select2-container--default .select2-selection--single .select2-selection__rendered {
+        color: var(--dm-text);
+    }
 </style>
 
 <div class="container-fluid py-4">
 
     <div class="d-flex justify-content-between align-items-center mb-4">
         <div>
-            <h3 class="fw-bold mb-0 text-dark">Toplu Makbuz İşlemleri</h3>
-            <span class="text-muted small">Hızlı tahsilat ve borç kapama ekranı</span>
+            <h3 class="fw-bold mb-0 text-dark">Makbuz İşlemleri</h3>
+            <span class="text-muted small">Tekli, toplu ve kısmi makbuz oluşturma ekranı</span>
         </div>
     </div>
 
     <div class="row g-4 mb-4">
         <div class="col-lg-5 col-md-12">
             <div class="search-card h-100 d-flex flex-column justify-content-center">
-                <label class="fw-bold text-muted mb-2 small text-uppercase">DAİRE SORGULA</label>
+                <label class="fw-bold text-muted mb-2 small text-uppercase">DAİRE SEÇİMİ / SORGULA</label>
+                <form method="get" class="mb-2">
+                    <select name="daireno" class="form-select filter" onchange="if(this.value) this.form.submit();">
+                        <option value="">Daire No veya Ad Soyad ile ara...</option>
+                        @if (ViewBag.BorcluDaireler != null)
+                        {
+                            foreach (var d in ViewBag.BorcluDaireler)
+                            {
+                                decimal borcTutar = (decimal?)d.Borc ?? 0;
+                                <option value="@d.DaireNo" @(ViewBag.DaireNo != null && (int)ViewBag.DaireNo == d.DaireNo ? "selected" : "")>
+                                    Daire @d.DaireNo - @d.AdSoyad (@(borcTutar > 0 ? borcTutar.ToString("N2") + " ₺ Borç" : "Borç Yok"))
+                                </option>
+                            }
+                        }
+                    </select>
+                </form>
                 <form method="get" class="d-flex gap-2">
-                    <input type="number" class="form-control form-control-modern" name="DaireNo" placeholder="Daire No Giriniz (Örn: 5)" value="@ViewBag.DaireNo" required />
-                    <button type="submit" class="btn btn-dark rounded-3 px-4">
+                    <input type="number" class="form-control form-control-modern" name="daireno" placeholder="veya Daire No yazınız (Örn: 5)" value="@ViewBag.DaireNo" required />
+                    <button type="submit" class="btn btn-dark rounded-3 px-4" title="Daire Getir">
                         <i class="bi bi-search"></i>
                     </button>
                 </form>
@@ -287,6 +339,12 @@
                 </div>
 
                 <div class="row justify-content-center mb-2">
+                    @{
+                        var aralik = ViewBag.TarihAralik as ApartmanAidatTakip.Helpers.DonemTarihAraligi;
+                        string minStr = aralik != null ? aralik.MinTarih.ToString("yyyy-MM-dd") : DateTime.Now.ToString("yyyy-MM-01");
+                        string maxStr = aralik != null ? aralik.MaxTarih.ToString("yyyy-MM-dd") : DateTime.Now.ToString("yyyy-MM-dd");
+                        string varsayilanStr = aralik != null ? aralik.VarsayilanTarih.ToString("yyyy-MM-dd") : DateTime.Now.ToString("yyyy-MM-dd");
+                    }
                     <div class="col-md-6 col-lg-4">
                         <label class="fw-bold small text-muted d-block mb-1 text-start">
                             ÖDENEN TUTAR <span class="text-muted fw-normal">(kısmi ödeme için)</span>
@@ -299,10 +357,22 @@
                             <i class="bi bi-info-circle"></i> Kısmi ödeme: en eski dönemden başlanır, kalan tutar en son döneme <b>"Kısmi Ödeme"</b> olarak yazılır.
                         </small>
                     </div>
+                    <div class="col-md-6 col-lg-3">
+                        <label class="fw-bold small text-muted d-block mb-1 text-start">
+                            MAKBUZ TARİHİ
+                        </label>
+                        <input type="date" name="MakbuzTarihi" class="form-control form-control-modern" value="@varsayilanStr" min="@minStr" max="@maxStr" required />
+                    </div>
                 </div>
 
-                @if (ViewBag.DonemSorgu == true)
+                @if (aralik == null || aralik.DonemVar)
                 {
+                    if (aralik != null && aralik.DonemVar && ViewBag.DonemSorgu != true)
+                    {
+                        <div class="small text-warning mb-2">
+                            <i class="bi bi-info-circle me-1"></i> @DateTime.Now.ToString("MMMM yyyy") dönemi henüz eklenmediği için şu an <strong>@aralik.SonKasaDonemAdi</strong> (@aralik.MinTarih.ToString("dd.MM.yyyy") - @aralik.MaxTarih.ToString("dd.MM.yyyy")) dönemine işlem yapılmaktadır.
+                        </div>
+                    }
                     <button type="submit" id="btnOlustur" class="btn btn-checkout mt-2">
                         <i class="bi bi-receipt-cutoff me-2"></i> Makbuzu Oluştur
                     </button>
@@ -332,7 +402,8 @@
                                     <th>Daire</th>
                                     <th>Ad Soyad</th>
                                     <th>Tutar</th>
-                                    <th>Tarih</th>
+                                    <th>Makbuz Tarihi</th>
+                                    <th>İşlem Tarihi</th>
                                     <th>Sil</th>
                                 </tr>
                             </thead>
@@ -352,6 +423,9 @@
                                         <td data-order="@item.MakbuzTarihi.ToString("yyyyMMdd")">
                                             @item.MakbuzTarihi.ToString("dd.MM.yyyy")
                                         </td>
+                                        <td class="text-muted small">
+                                            @(item.IslemTarihi != null ? ((DateTime)item.IslemTarihi).ToString("dd.MM.yyyy HH:mm") : "-")
+                                        </td>
                                         <td class="text-end">
                                             <a href="#" class="btn-icon btn-icon-danger text-danger" onclick="confirmDeleteReceipt(event, @item.MakbuzID)" title="Makbuzu İptal Et">
                                                 <i class="bi bi-trash-fill"></i>
@@ -365,6 +439,93 @@
                 </div>
             </div>
         </form>
+    }
+    else if (ViewBag.AktifMakbuzlar != null)
+    {
+        <div class="card border-0 shadow-sm rounded-4 mb-4">
+            <div class="card-header bg-white py-3 border-0 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-check-circle-fill text-success me-2"></i> Oluşturulan Makbuzlar</h5>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table modern-table table-striped mb-0 datatable">
+                        <thead>
+                            <tr>
+                                <th>Detay / Yazdır</th>
+                                <th>Makbuz No</th>
+                                <th>Makbuz Tarihi</th>
+                                <th>İşlem Tarihi</th>
+                                <th>Daire &amp; Kişi</th>
+                                <th>Tutar</th>
+                                <th class="text-end">İptal</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var item in ViewBag.AktifMakbuzlar)
+                            {
+                                <tr>
+                                    <td>
+                                        <a href="/Makbuz/GeneratePDF?MakbuzID=@item.MakbuzID" class="btn btn-sm btn-light text-primary border fw-bold" target="_blank" title="PDF Yazdır">
+                                            <i class="bi bi-printer-fill me-1"></i> Yazdır
+                                        </a>
+                                        <a href="/Makbuz/Ekle?ID=@item.MakbuzID" class="btn btn-sm btn-light text-secondary border" title="Makbuz Detayı">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
+                                    </td>
+                                    <td class="fw-bold">#@item.MakbuzNo</td>
+                                    <td data-order="@item.MakbuzTarihi.ToString("yyyyMMdd")">@item.MakbuzTarihi.ToString("dd.MM.yyyy")</td>
+                                    <td class="text-muted small">@(item.IslemTarihi != null ? ((DateTime)item.IslemTarihi).ToString("dd.MM.yyyy HH:mm") : "-")</td>
+                                    <td>
+                                        <div class="fw-bold">@item.AdSoyad</div>
+                                        <div class="small text-muted">Daire No: @item.DaireNo</div>
+                                    </td>
+                                    <td class="fw-bold text-success">@item.MabuzTutar.ToString("N2") ₺</td>
+                                    <td class="text-end">
+                                        <a href="#" class="btn-icon btn-icon-danger text-danger" onclick="confirmDeleteReceipt(event, @item.MakbuzID)" title="Makbuzu İptal Et">
+                                            <i class="bi bi-trash-fill"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        if (ViewBag.SilinenMakbuzlar != null)
+        {
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-header bg-white py-3 border-0">
+                    <h5 class="mb-0 fw-bold text-muted"><i class="bi bi-trash me-2"></i> İptal Edilen Makbuzlar</h5>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table modern-table mb-0 datatable">
+                            <thead>
+                                <tr>
+                                    <th>Makbuz No</th>
+                                    <th>Makbuz Tarihi</th>
+                                    <th>Daire &amp; Kişi</th>
+                                    <th>Tutar</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in ViewBag.SilinenMakbuzlar)
+                                {
+                                    <tr>
+                                        <td class="text-muted">#@item.MakbuzNo</td>
+                                        <td>@item.MakbuzTarihi.ToString("dd.MM.yyyy")</td>
+                                        <td>Daire @item.DaireNo - @item.AdSoyad</td>
+                                        <td class="text-muted">@item.MabuzTutar.ToString("N2") ₺</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        }
     }
 
 </div>

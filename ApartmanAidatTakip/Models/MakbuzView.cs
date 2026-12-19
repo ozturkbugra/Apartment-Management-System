@@ -29,5 +29,6 @@ namespace ApartmanAidatTakip.Models
         public string TC { get; set; }
         public string DaireDurum { get; set; }
         public Nullable<decimal> Borc { get; set; }
+        public Nullable<System.DateTime> IslemTarihi { get; set; }
     }
 }

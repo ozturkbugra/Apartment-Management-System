@@ -24,5 +24,6 @@ namespace ApartmanAidatTakip.Models
         public int GiderID { get; set; }
         public string BinaAdi { get; set; }
         public Nullable<int> GiderNo { get; set; }
+        public Nullable<System.DateTime> IslemTarihi { get; set; }
     }
 }

@@ -445,8 +445,7 @@
                     <i class="bi bi-sliders color-green"></i><span>İşlemler</span><i class="bi bi-chevron-down ms-auto"></i>
                 </a>
                 <ul id="islemler-nav" class="nav-content collapse @(aktif == "TopluMakbuz" || aktif == "Makbuz" || aktif == "Giderler" || aktif == "Tahsilat" ? "show" : "")">
-                    <li><a href="/TopluMakbuz" class="@(aktif == "TopluMakbuz" ? "active" : "")"><i class="bi bi-printer"></i><span>Toplu Makbuz</span></a></li>
-                    <li><a href="/Makbuz" class="@(aktif == "Makbuz" ? "active" : "")"><i class="bi bi-receipt"></i><span>Makbuz Oluştur</span></a></li>
+                    <li><a href="/TopluMakbuz" class="@(aktif == "TopluMakbuz" || aktif == "Makbuz" ? "active" : "")"><i class="bi bi-receipt"></i><span>Makbuz Oluştur</span></a></li>
                     <li><a href="/AnaSayfa/Giderler" class="@(aktif == "Giderler" ? "active" : "")"><i class="bi bi-dash-circle"></i><span>Gider Girişi</span></a></li>
                     <li><a href="/AnaSayfa/Tahsilat" class="@(aktif == "Tahsilat" ? "active" : "")"><i class="bi bi-plus-circle"></i><span>Tahsilat Ekle</span></a></li>
                 </ul>
@@ -690,5 +689,6 @@
         });
     </script>
 
+    <script src="~/Scripts/offline-guard.js"></script>
 </body>
 </html>

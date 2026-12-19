@@ -586,7 +586,8 @@
             <table class="table table-modern align-middle mb-0 datatable">
                 <thead>
                     <tr>
-                        <th class="ps-4">TARİH</th>
+                        <th class="ps-4">GİDER TARİHİ</th>
+                        <th>İŞLEM TARİHİ</th>
                         <th>GİDER NO</th>
                         <th>KATEGORİ</th>
                         <th>AÇIKLAMA</th>
@@ -604,6 +605,8 @@
                                     <span class="date-year">@item.GiderTarih.ToString("MMM yyyy")</span>
                                 </div>
                             </td>
+
+                            <td class="text-muted small">@(item.IslemTarihi != null ? ((DateTime)item.IslemTarihi).ToString("dd.MM.yyyy HH:mm") : "-")</td>
 
                             <td class="fw-bold text-muted">#@item.GiderNo</td>
 
@@ -917,6 +920,12 @@
     </div>
 </div>
 
+@{
+    var aralikGider = ViewBag.TarihAralik as ApartmanAidatTakip.Helpers.DonemTarihAraligi;
+    string gMinStr = aralikGider != null ? aralikGider.MinTarih.ToString("yyyy-MM-dd") : DateTime.Now.ToString("yyyy-MM-01");
+    string gMaxStr = aralikGider != null ? aralikGider.MaxTarih.ToString("yyyy-MM-dd") : DateTime.Now.ToString("yyyy-MM-dd");
+    string gVarsayilanStr = aralikGider != null ? aralikGider.VarsayilanTarih.ToString("yyyy-MM-dd") : DateTime.Now.ToString("yyyy-MM-dd");
+}
 <div class="modal fade" id="EkleModal" tabindex="-1">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg">
@@ -960,6 +969,10 @@
                     <div class="mb-3">
                         <label class="form-label text-muted small fw-bold text-uppercase">Açıklama</label>
                         <textarea name="GiderAciklama" class="form-control" rows="2" maxlength="500" required placeholder="Detay giriniz..."></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-muted small fw-bold text-uppercase">Gider Tarihi</label>
+                        <input type="date" name="GiderTarih" class="form-control form-control-lg" value="@gVarsayilanStr" min="@gMinStr" max="@gMaxStr" required />
                     </div>
                     <div class="mb-3">
                         <label class="form-label text-muted small fw-bold text-uppercase">Tutar</label>
@@ -1027,6 +1040,10 @@
                         <textarea name="GiderAciklama" id="update_GiderAciklama" class="form-control" rows="2" maxlength="500" required></textarea>
                     </div>
                     <div class="mb-3">
+                        <label class="form-label text-muted small fw-bold text-uppercase">Gider Tarihi</label>
+                        <input type="date" name="GiderTarih" class="form-control form-control-lg" value="@gVarsayilanStr" min="@gMinStr" max="@gMaxStr" required />
+                    </div>
+                    <div class="mb-3">
                         <label class="form-label text-muted small fw-bold text-uppercase">Tutar</label>
                         <div class="input-group input-group-lg">
                             <span class="input-group-text border-end-0">₺</span>
@@ -1069,6 +1086,10 @@
                     <div class="mb-3">
                         <label class="form-label text-muted small fw-bold text-uppercase">Açıklama</label>
                         <textarea name="GiderAciklama" class="form-control" rows="2" maxlength="500" required placeholder="Örn: Aylık temizlik ücreti"></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-muted small fw-bold text-uppercase">Gider Tarihi</label>
+                        <input type="date" name="GiderTarih" class="form-control form-control-lg" value="@gVarsayilanStr" min="@gMinStr" max="@gMaxStr" required />
                     </div>
                     <div class="mb-3">
                         <label class="form-label text-muted small fw-bold text-uppercase">Tutar</label>
@@ -1152,7 +1173,7 @@
 
                     <div class="mb-3">
                         <label class="form-label text-muted small fw-bold text-uppercase">Ödeme Tarihi</label>
-                        <input type="date" name="GiderTarih" id="ode_GiderTarih" class="form-control form-control-lg" value="@DateTime.Now.ToString("yyyy-MM-dd")" required />
+                        <input type="date" name="GiderTarih" id="ode_GiderTarih" class="form-control form-control-lg" value="@gVarsayilanStr" min="@gMinStr" max="@gMaxStr" required />
                     </div>
                 <div class="form-check form-switch mb-3">
                         <input class="form-check-input" type="checkbox" name="SabitTutarGuncelle" value="true" id="ode_SabitTutarGuncelle" checked>
@@ -1195,6 +1216,10 @@
                     <div class="mb-3">
                         <label class="form-label text-muted small fw-bold text-uppercase">Açıklama</label>
                         <textarea name="GiderAciklama" id="update_SabitGiderAciklama" class="form-control" rows="2" maxlength="500" required></textarea>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-muted small fw-bold text-uppercase">Gider Tarihi</label>
+                        <input type="date" name="GiderTarih" class="form-control form-control-lg" value="@gVarsayilanStr" min="@gMinStr" max="@gMaxStr" required />
                     </div>
                     <div class="mb-3">
                         <label class="form-label text-muted small fw-bold text-uppercase">Tutar</label>

@@ -17,7 +17,7 @@ namespace ApartmanAidatTakip.Filters
     {
         private static readonly HashSet<string> MuafControllerlar = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "Admin", "Daire", "MobilApi", "Home"
+            "Admin", "Daire", "MobilApi", "Home", "Hata"
         };
 
         private static readonly HashSet<string> MuafAnaSayfaActionlar = new HashSet<string>(StringComparer.OrdinalIgnoreCase)

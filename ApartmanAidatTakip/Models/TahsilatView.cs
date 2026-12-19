@@ -23,5 +23,6 @@ namespace ApartmanAidatTakip.Models
         public string Durum { get; set; }
         public Nullable<int> TahsilatNo { get; set; }
         public Nullable<bool> DemirbasMi { get; set; }
+        public Nullable<System.DateTime> IslemTarihi { get; set; }
     }
 }
