@@ -613,9 +613,12 @@ namespace ApartmanAidatTakip.Controllers
         }
 
 
-        [HttpPost]
         public ActionResult Notlar()
         {
+            if (Request.Cookies["KullaniciBilgileri"] == null)
+            {
+                return RedirectToAction("Login", "AnaSayfa");
+            }
             Session["Aktif"] = "Notlar";
             Sabit();
             HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];

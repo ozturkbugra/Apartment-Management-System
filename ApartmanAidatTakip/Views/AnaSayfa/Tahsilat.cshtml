@@ -418,15 +418,9 @@
                         <label class="form-label text-muted small fw-bold text-uppercase">Açıklama</label>
                         <input type="text" name="TahsilatAciklama" id="update_TahsilatAciklama" class="form-control" maxlength="500" required />
                     </div>
-                    @{
-                        var aralikTahsilat = ViewBag.TarihAralik as ApartmanAidatTakip.Helpers.DonemTarihAraligi;
-                        string tMinStr = aralikTahsilat != null ? aralikTahsilat.MinTarih.ToString("yyyy-MM-dd") : DateTime.Now.ToString("yyyy-MM-01");
-                        string tMaxStr = aralikTahsilat != null ? aralikTahsilat.MaxTarih.ToString("yyyy-MM-dd") : DateTime.Now.ToString("yyyy-MM-dd");
-                        string tVarsayilanStr = aralikTahsilat != null ? aralikTahsilat.VarsayilanTarih.ToString("yyyy-MM-dd") : DateTime.Now.ToString("yyyy-MM-dd");
-                    }
                     <div class="mb-3">
                         <label class="form-label text-muted small fw-bold text-uppercase">Tahsilat Tarihi</label>
-                        <input type="date" name="TahsilatTarih" class="form-control form-control-lg" value="@tVarsayilanStr" min="@tMinStr" max="@tMaxStr" required />
+                        <input type="date" name="TahsilatTarih" class="form-control form-control-lg" value="@tVarsayilanStr" min="@tMinStr" max="@tMaxStr" />
                     </div>
                     <div class="mb-3">
                         <label class="form-label text-muted small fw-bold text-uppercase">Tutar</label>

@@ -793,6 +793,7 @@
     <Content Include="Views\Hata\Index.cshtml" />
     <Content Include="Views\Hata\BaglantiYok.cshtml" />
     <Content Include="Scripts\offline-guard.js" />
+    <Content Include="Scripts\sayfa-rehberi.js" />
     <Content Include="sw.js" />
     <Content Include="Views\Shared\_Layout.cshtml" />
     <Content Include="Views\Shared\_AdminLayout.cshtml" />
