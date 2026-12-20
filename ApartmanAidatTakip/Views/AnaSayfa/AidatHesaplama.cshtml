@@ -6,7 +6,9 @@
     var gruplar = ViewBag.Gruplar as List<AidatHesaplamaGrup> ?? new List<AidatHesaplamaGrup>();
     var yillar = ViewBag.Yillar as List<int> ?? new List<int>();
 
+    string binaAdi = (string)ViewBag.BinaAdi ?? "Apartman";
     int seciliYil = (int)ViewBag.Yil;
+    int gelecekYil = seciliYil + 1;
     int oncekiYil = (int)ViewBag.OncekiYil;
     int daireSayisi = (int)ViewBag.DaireSayisi;
     int aySayisi = (int)ViewBag.AySayisi;
@@ -41,6 +43,10 @@
 
     System.Func<decimal, string> P = (d) => d.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"));
     System.Func<decimal, string> INV = (d) => d.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    string varsayilanNot = seciliYil + " yılı işletme giderlerimiz bir önceki yıla göre aylık ortalama %" + P(otoArtis)
+        + " oranında değişmiştir. Enerji, bakım-onarım ve personel/asgari ücret maliyetlerindeki artışlar dikkate alınarak "
+        + gelecekYil + " yılı tahmini bütçesi aşağıdaki şekilde planlanmıştır.";
 }
 
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
@@ -52,56 +58,64 @@
         background: linear-gradient(135deg, #4f46e5 0%, #818cf8 100%);
         color: #fff;
         border-radius: 18px;
-        padding: 26px 30px;
+        padding: 24px 28px;
         margin-bottom: 22px;
         box-shadow: 0 10px 30px rgba(79,70,229,.25);
     }
-    .ah-head h2 { font-weight: 700; margin: 0; font-size: 1.5rem; }
-    .ah-head p { margin: 6px 0 0; opacity: .9; font-size: .92rem; }
+    .ah-head h2 { font-weight: 700; margin: 0; font-size: 1.45rem; }
+    .ah-head p { margin: 6px 0 0; opacity: .92; font-size: .9rem; }
 
     .ah-card {
         background: #fff;
         border-radius: 16px;
         box-shadow: 0 6px 20px rgba(0,0,0,.06);
         padding: 22px 24px;
-        margin-bottom: 22px;
+        margin-bottom: 0;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
     }
-    .ah-card h5 { font-weight: 700; color: #344767; margin-bottom: 18px; font-size: 1.05rem; }
+    .ah-card h5 { font-weight: 700; color: #344767; margin-bottom: 16px; font-size: 1.04rem; }
     .ah-card h5 i { color: #4f46e5; margin-right: 6px; }
 
     .ah-stat { border-radius: 14px; padding: 18px; color: #fff; height: 100%; }
     .ah-stat .lbl { font-size: .82rem; opacity: .9; }
-    .ah-stat .val { font-size: 1.5rem; font-weight: 700; margin-top: 4px; line-height: 1.1; }
-    .ah-stat .sub { font-size: .76rem; opacity: .85; margin-top: 4px; }
+    .ah-stat .val { font-size: 1.45rem; font-weight: 700; margin-top: 4px; line-height: 1.15; }
+    .ah-stat .sub { font-size: .76rem; opacity: .88; margin-top: 4px; }
     .ah-blue   { background: linear-gradient(135deg,#4f46e5,#818cf8); }
     .ah-green  { background: linear-gradient(135deg,#10b981,#34d399); }
     .ah-orange { background: linear-gradient(135deg,#f59e0b,#fbbf24); }
     .ah-red    { background: linear-gradient(135deg,#ef4444,#f87171); }
-    .ah-purple { background: linear-gradient(135deg,#8b5cf6,#a78bfa); }
-    .ah-gray   { background: linear-gradient(135deg,#64748b,#94a3b8); }
 
-    .ah-table { width: 100%; border-collapse: collapse; }
-    .ah-table th, .ah-table td { padding: 10px 12px; border-bottom: 1px solid #eef0f4; }
-    .ah-table th { text-align: left; color: #8392ab; font-size: .78rem; text-transform: uppercase; letter-spacing: .4px; }
-    .ah-table td.num { text-align: right; font-weight: 600; color: #344767; }
+    .ah-table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    .ah-table th, .ah-table td { padding: 9px 10px; border-bottom: 1px solid #eef0f4; vertical-align: middle; }
+    .ah-table th { text-align: left; color: #8392ab; font-size: .74rem; text-transform: uppercase; letter-spacing: .4px; }
+    .ah-table td.num { text-align: right; font-weight: 600; color: #344767; white-space: nowrap; }
     .ah-table tr.demirbas-row td { background: #fff7ed; }
+    .ah-table tr.sum-row td { background: #f8fafc; font-weight: 700; }
     .ah-bar { height: 6px; border-radius: 4px; background: #4f46e5; }
     .ah-bar.dem { background: #f59e0b; }
 
-    .ah-badge { font-size: .72rem; padding: 2px 8px; border-radius: 20px; font-weight: 600; }
+    .ah-badge { font-size: .7rem; padding: 2px 7px; border-radius: 20px; font-weight: 600; display: inline-block; }
     .ah-badge-dem { background: #ffedd5; color: #c2410c; }
+    .ah-badge-per { background: #e0e7ff; color: #3730a3; }
 
     .ah-chip-up   { color: #ef4444; font-weight: 700; }
     .ah-chip-down { color: #10b981; font-weight: 700; }
 
     .ah-result {
         background: linear-gradient(135deg,#0f172a,#1e293b);
-        color: #fff; border-radius: 16px; padding: 26px; text-align: center;
+        color: #fff; border-radius: 16px; padding: 22px; text-align: center;
     }
-    .ah-result .big { font-size: 2.4rem; font-weight: 700; margin: 6px 0; }
-    .ah-result .cap { opacity: .8; font-size: .9rem; }
+    .ah-result .big { font-size: 2.3rem; font-weight: 700; margin: 4px 0; }
+    .ah-result .cap { opacity: .85; font-size: .86rem; }
+    .ah-result .pill {
+        display: inline-block; margin-top: 10px; padding: 5px 12px;
+        border-radius: 999px; background: rgba(255,255,255,.1); font-size: .82rem;
+    }
 
-    .ah-switch-wrap { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .ah-export-btns .btn { font-weight: 600; font-size: .84rem; border-radius: 10px; }
+    .ah-input-sm { text-align: right; font-weight: 600; max-width: 145px; margin-left: auto; }
 
     /* ---------- KARANLIK TEMA ---------- */
     html.dark-mode .ah-card { background: #1e2530; box-shadow: none; border: 1px solid #2b3545; }
@@ -110,29 +124,44 @@
     html.dark-mode .ah-table td { border-color: #2b3545; }
     html.dark-mode .ah-table td.num { color: #e9ecef; }
     html.dark-mode .ah-table tr.demirbas-row td { background: #2a2418; }
+    html.dark-mode .ah-table tr.sum-row td { background: #171d26; }
+    html.dark-mode .ah-badge-per { background: #312e81; color: #c7d2fe; }
     html.dark-mode .form-select, html.dark-mode .form-control { background:#141a22; color:#e9ecef; border-color:#2b3545; }
 </style>
 
 <div class="container-fluid py-3">
 
-    <div class="ah-head d-flex flex-wrap justify-content-between align-items-center">
+    <div class="ah-head d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div>
-            <h2><i class="bi bi-calculator"></i> Aidat Hesaplama &amp; Tahmini Aidat</h2>
-            <p>Bir yılın giderlerini türüne göre gruplayıp toplanan aidatla ve geçmiş yılla kıyaslar; daire başına gereken aylık aidatı hesaplar.</p>
+            <h2><i class="bi bi-calculator"></i> Aidat Hesaplama &amp; @gelecekYil İşletme Projesi</h2>
+            <p>@binaAdi · Gider türü bazlı yıllık kıyaslama, asgari ücret duyarlı bütçe ve toplantı çıktısı (PDF / Excel / Word).</p>
         </div>
-        <form method="get" action="/AnaSayfa/AidatHesaplama" class="d-flex align-items-center gap-2 mt-2 mt-md-0">
-            <label class="text-white me-1 mb-0">Yıl:</label>
-            <select name="yil" class="form-select" style="width:auto" onchange="this.form.submit()">
-                @foreach (var y in yillar)
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <form method="get" action="/AnaSayfa/AidatHesaplama" class="d-flex align-items-center gap-2">
+                <label class="text-white me-1 mb-0">Yıl:</label>
+                <select name="yil" class="form-select" style="width:auto" onchange="this.form.submit()">
+                    @foreach (var y in yillar)
+                    {
+                        <option value="@y" @(y == seciliYil ? "selected" : "")>@y</option>
+                    }
+                </select>
+                @if (demirbasDahil)
                 {
-                    <option value="@y" @(y == seciliYil ? "selected" : "")>@y</option>
+                    <input type="hidden" name="demirbasDahil" value="true" />
                 }
-            </select>
-            @if (demirbasDahil)
-            {
-                <input type="hidden" name="demirbasDahil" value="true" />
-            }
-        </form>
+            </form>
+            <div class="ah-export-btns d-flex gap-1">
+                <button type="button" class="btn btn-light btn-sm text-danger" onclick="exportRapor('pdf')" title="Toplantı çıktısı PDF indir">
+                    <i class="bi bi-file-earmark-pdf-fill"></i> PDF
+                </button>
+                <button type="button" class="btn btn-light btn-sm text-success" onclick="exportRapor('excel')" title="Excel (.xlsx) indir">
+                    <i class="bi bi-file-earmark-excel-fill"></i> Excel
+                </button>
+                <button type="button" class="btn btn-light btn-sm text-primary" onclick="exportRapor('word')" title="Word (.docx) indir">
+                    <i class="bi bi-file-earmark-word-fill"></i> Word
+                </button>
+            </div>
+        </div>
     </div>
 
     @if (daireSayisi == 0)
@@ -141,7 +170,7 @@
     }
 
     <!-- ÖZET KUTULARI -->
-    <div class="row g-3 mb-1">
+    <div class="row g-3 mb-3">
         <div class="col-md-3 col-6">
             <div class="ah-stat ah-red">
                 <div class="lbl"><i class="bi bi-dash-circle"></i> Toplam Gider (@seciliYil)</div>
@@ -160,210 +189,152 @@
             <div class="ah-stat ah-blue">
                 <div class="lbl"><i class="bi bi-cash-stack"></i> İşletme Gideri</div>
                 <div class="val">@P(aidatGider) ₺</div>
-                <div class="sub">Demirbaş hariç (aidat ile karşılanan)</div>
+                <div class="sub">@ayThis aktif ay (Ort. @P(avgThis) ₺/ay)</div>
             </div>
         </div>
         <div class="col-md-3 col-6">
             <div class="ah-stat ah-green">
                 <div class="lbl"><i class="bi bi-wallet2"></i> Toplanan Gelir</div>
                 <div class="val">@P(toplananAidat + toplananDemirbas) ₺</div>
-                <div class="sub">(Aidat: @P(toplananAidat) ₺ · Demirbaş: @P(toplananDemirbas) ₺)</div>
+                <div class="sub">Aidat: @P(toplananAidat) ₺ · Demirbaş: @P(toplananDemirbas) ₺</div>
             </div>
         </div>
     </div>
 
-    <div class="row">
-        <!-- GİDER DAĞILIMI -->
+    <div class="row g-3 align-items-stretch mb-3">
+        <!-- SATIR 1 SOL: GİDER TÜRÜ KIYASLAMASI -->
         <div class="col-lg-7">
             <div class="ah-card">
-                <h5><i class="bi bi-pie-chart"></i> @seciliYil Yılı Gider Dağılımı (Türe Göre)</h5>
+                <h5><i class="bi bi-bar-chart-steps"></i> Gider Türü Kıyaslaması (@oncekiYil → @seciliYil)</h5>
                 @if (!gruplar.Any())
                 {
-                    <p class="text-muted mb-0">Bu yıl için gider kaydı bulunamadı.</p>
+                    <p class="text-muted mb-0">Bu dönemler için gider kaydı bulunamadı.</p>
                 }
                 else
                 {
-                    <table class="ah-table">
-                        <thead>
-                            <tr><th>Gider Türü</th><th style="width:40%">Pay</th><th style="text-align:right">Tutar</th></tr>
-                        </thead>
-                        <tbody>
-                            @foreach (var g in gruplar)
-                            {
-                                var pay = toplamGider > 0 ? (double)(g.Tutar / toplamGider) * 100 : 0;
-                                <tr class="@(g.Demirbas ? "demirbas-row" : "")">
-                                    <td>
-                                        @g.Ad
-                                        @if (g.Demirbas)
-                                        {
-                                            <span class="ah-badge ah-badge-dem ms-1">Demirbaş</span>
-                                        }
-                                    </td>
-                                    <td>
-                                        <div class="ah-bar @(g.Demirbas ? "dem" : "")" style="width:@(pay.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></div>
-                                        <small class="text-muted">%@pay.ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))</small>
-                                    </td>
-                                    <td class="num">@P(g.Tutar) ₺</td>
+                    <div class="table-responsive">
+                        <table class="ah-table">
+                            <thead>
+                                <tr>
+                                    <th>Gider Türü</th>
+                                    <th style="width:18%">Pay</th>
+                                    <th style="text-align:right">@oncekiYil</th>
+                                    <th style="text-align:right">@seciliYil</th>
+                                    <th style="text-align:right">Artış</th>
                                 </tr>
-                            }
-                        </tbody>
-                        <tfoot>
-                            <tr>
-                                <td colspan="2" style="font-weight:700">TOPLAM</td>
-                                <td class="num" style="font-size:1.05rem">@P(toplamGider) ₺</td>
-                            </tr>
-                        </tfoot>
-                    </table>
-                }
-            </div>
-
-            <!-- GEÇMİŞ YIL KIYASI -->
-            <div class="ah-card">
-                <h5><i class="bi bi-graph-up-arrow"></i> Geçmiş Yıl Kıyaslaması (@oncekiYil → @seciliYil)</h5>
-                @if (!oncekiVarMi)
-                {
-                    <p class="text-muted mb-0">@oncekiYil yılına ait kıyaslanacak veri bulunamadı.</p>
-                }
-                else
-                {
-                    <table class="ah-table">
-                        <thead>
-                            <tr><th></th><th style="text-align:right">@oncekiYil</th><th style="text-align:right">@seciliYil</th><th style="text-align:right">Değişim</th></tr>
-                        </thead>
-                        <tbody>
-                            @{
-                                System.Func<decimal, decimal, string> yuzde = (eski, yeni) =>
+                            </thead>
+                            <tbody>
+                                @foreach (var g in gruplar)
                                 {
-                                    if (eski <= 0) return "—";
-                                    var d = ((yeni - eski) / eski) * 100;
-                                    return (d >= 0 ? "+" : "") + d.ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("tr-TR")) + "%";
-                                };
-                                System.Func<decimal, decimal, string> cls = (eski, yeni) => (yeni >= eski ? "ah-chip-up" : "ah-chip-down");
-                            }
-                            <tr>
-                                <td>İşletme Gideri (demirbaş hariç)</td>
-                                <td class="num">@P(oncekiAidatGider) ₺<br /><small class="text-muted">@ayPrev ay</small></td>
-                                <td class="num">@P(aidatGider) ₺<br /><small class="text-muted">@ayThis ay</small></td>
-                                <td class="num @cls(oncekiAidatGider, aidatGider)">@yuzde(oncekiAidatGider, aidatGider)</td>
-                            </tr>
-                            <tr style="">
-                                <td><strong>Aylık Ortalama İşletme Gideri</strong><br /><small class="text-muted">(adil kıyas)</small></td>
-                                <td class="num">@P(avgPrev) ₺</td>
-                                <td class="num">@P(avgThis) ₺</td>
-                                <td class="num @cls(avgPrev, avgThis)">@yuzde(avgPrev, avgThis)</td>
-                            </tr>
-                            <tr>
-                                <td>Toplam Gider</td>
-                                <td class="num">@P(oncekiToplamGider) ₺</td>
-                                <td class="num">@P(toplamGider) ₺</td>
-                                <td class="num @cls(oncekiToplamGider, toplamGider)">@yuzde(oncekiToplamGider, toplamGider)</td>
-                            </tr>
-                            <tr>
-                                <td>Toplanan Aidat</td>
-                                <td class="num">@P(oncekiToplananAidat) ₺</td>
-                                <td class="num">@P(toplananAidat) ₺</td>
-                                <td class="num @cls(oncekiToplananAidat, toplananAidat)">@yuzde(oncekiToplananAidat, toplananAidat)</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <p class="text-muted mt-2 mb-1" style="font-size:.82rem">
-                        <i class="bi bi-info-circle"></i> Aylık ortalama işletme gideri geçen yıla göre
-                        <strong class="@(otoArtis >= 0 ? "ah-chip-up" : "ah-chip-down")">@(otoArtis >= 0 ? "+" : "")@P(otoArtis)%</strong>
-                        değişmiş. Bu oran (ham toplam değil, aylık ortalama farkı) aşağıda tahmini aidat için otomatik önerilir.
-                    </p>
-                    if (!aylarEsit)
+                                    var pay = toplamGider > 0 ? (double)(g.Tutar / toplamGider) * 100 : 0;
+                                    string degStr = "—";
+                                    string degCls = "text-muted";
+                                    if (g.OncekiTutar <= 0 && g.Tutar > 0)
+                                    {
+                                        degStr = "Yeni";
+                                        degCls = "ah-chip-up";
+                                    }
+                                    else if (g.OncekiTutar > 0)
+                                    {
+                                        var d = ((g.Tutar - g.OncekiTutar) / g.OncekiTutar) * 100m;
+                                        degStr = (d >= 0 ? "+" : "") + d.ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("tr-TR")) + "%";
+                                        degCls = d >= 0 ? "ah-chip-up" : "ah-chip-down";
+                                    }
+                                    <tr class="@(g.Demirbas ? "demirbas-row" : "")">
+                                        <td>
+                                            @g.Ad
+                                            @if (g.Demirbas)
+                                            {
+                                                <span class="ah-badge ah-badge-dem ms-1">Demirbaş</span>
+                                            }
+                                            else if (g.Personel)
+                                            {
+                                                <span class="ah-badge ah-badge-per ms-1">Personel</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            <div class="ah-bar @(g.Demirbas ? "dem" : "")" style="width:@(pay.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></div>
+                                            <small class="text-muted">%@pay.ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("tr-TR"))</small>
+                                        </td>
+                                        <td class="num">@P(g.OncekiTutar) ₺</td>
+                                        <td class="num">@P(g.Tutar) ₺</td>
+                                        <td class="num @degCls">@degStr</td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot>
+                                <tr class="sum-row">
+                                    <td colspan="2">TOPLAM GİDER</td>
+                                    <td class="num">@P(oncekiToplamGider) ₺</td>
+                                    <td class="num">@P(toplamGider) ₺</td>
+                                    <td class="num @(toplamGider >= oncekiToplamGider ? "ah-chip-up" : "ah-chip-down")">
+                                        @(oncekiToplamGider > 0 ? (((toplamGider - oncekiToplamGider) / oncekiToplamGider) * 100m >= 0 ? "+" : "") + (((toplamGider - oncekiToplamGider) / oncekiToplamGider) * 100m).ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("tr-TR")) + "%" : "—")
+                                    </td>
+                                </tr>
+                                <tr class="sum-row">
+                                    <td colspan="2">İŞLETME GİDERİ (Demirbaş Hariç)</td>
+                                    <td class="num">@P(oncekiAidatGider) ₺ <small class="text-muted fw-normal">(@ayPrev ay)</small></td>
+                                    <td class="num">@P(aidatGider) ₺ <small class="text-muted fw-normal">(@ayThis ay)</small></td>
+                                    <td class="num @(aidatGider >= oncekiAidatGider ? "ah-chip-up" : "ah-chip-down")">
+                                        @(oncekiAidatGider > 0 ? (((aidatGider - oncekiAidatGider) / oncekiAidatGider) * 100m >= 0 ? "+" : "") + (((aidatGider - oncekiAidatGider) / oncekiAidatGider) * 100m).ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("tr-TR")) + "%" : "—")
+                                    </td>
+                                </tr>
+                                <tr class="sum-row">
+                                    <td colspan="2">AYLIK ORTALAMA (Adil Kıyas)</td>
+                                    <td class="num">@P(avgPrev) ₺</td>
+                                    <td class="num">@P(avgThis) ₺</td>
+                                    <td class="num @(otoArtis >= 0 ? "ah-chip-up" : "ah-chip-down")">@(otoArtis >= 0 ? "+" : "")@P(otoArtis)%</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+
+                    if (oncekiVarMi && !aylarEsit)
                     {
-                        <div class="alert alert-warning py-2 px-3 mb-0" style="font-size:.82rem">
+                        <div class="alert alert-warning py-2 px-3 mt-2 mb-0" style="font-size:.82rem">
                             <i class="bi bi-exclamation-triangle"></i>
-                            Yıllar <strong>aynı sayıda ay</strong> içermiyor (@seciliYil: <strong>@ayThis ay</strong>, @oncekiYil: <strong>@ayPrev ay</strong>).
-                            Ham toplamlar yanıltıcı olacağından kıyas <strong>aylık ortalama</strong> üzerinden yapıldı; ortak referans <strong>@ortakAy ay</strong>.
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="alert alert-success py-2 px-3 mb-0" style="font-size:.82rem">
-                            <i class="bi bi-check-circle"></i> Her iki yıl da <strong>@ayThis ay</strong> veri içeriyor — kıyas birebir, sıkıntı yok.
+                            Yıllar aynı sayıda aktif ay içermiyor (@seciliYil: <strong>@ayThis ay</strong>, @oncekiYil: <strong>@ayPrev ay</strong>).
+                            Adil kıyas için aylık ortalama kullanıldı (<strong>@(otoArtis >= 0 ? "+" : "")@P(otoArtis)%</strong>).
                         </div>
                     }
                 }
-            </div>
-
-            <!-- AY BAZINDA DÖKÜM -->
-            <div class="ah-card">
-                <h5><i class="bi bi-calendar3"></i> Ay Bazında İşletme Gideri (@oncekiYil vs @seciliYil)</h5>
-                <table class="ah-table">
-                    <thead>
-                        <tr>
-                            <th>Ay</th>
-                            <th style="text-align:right">@oncekiYil</th>
-                            <th style="text-align:right">@seciliYil</th>
-                            <th style="text-align:right">Değişim</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @for (int ay = 1; ay <= 12; ay++)
-                        {
-                            decimal p = aylikPrev[ay];
-                            decimal t = aylikThis[ay];
-                            bool pYok = p == 0;
-                            bool tYok = t == 0;
-                            string degisim;
-                            string dcls = "";
-                            if (pYok && tYok) { degisim = "—"; }
-                            else if (pYok) { degisim = "yeni"; dcls = "ah-chip-up"; }
-                            else if (tYok) { degisim = "veri yok"; dcls = "text-muted"; }
-                            else
-                            {
-                                var d = ((t - p) / p) * 100;
-                                degisim = (d >= 0 ? "+" : "") + d.ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("tr-TR")) + "%";
-                                dcls = (t >= p ? "ah-chip-up" : "ah-chip-down");
-                            }
-                            <tr>
-                                <td>@ayAdlari[ay]</td>
-                                <td class="num">@(pYok ? "—" : P(p) + " ₺")</td>
-                                <td class="num">@(tYok ? "—" : P(t) + " ₺")</td>
-                                <td class="num @dcls">@degisim</td>
-                            </tr>
-                        }
-                    </tbody>
-                    <tfoot>
-                        <tr>
-                            <td><strong>Aylık Ortalama</strong></td>
-                            <td class="num">@P(avgPrev) ₺</td>
-                            <td class="num">@P(avgThis) ₺</td>
-                            <td class="num @(otoArtis >= 0 ? "ah-chip-up" : "ah-chip-down")">@(otoArtis >= 0 ? "+" : "")@P(otoArtis)%</td>
-                        </tr>
-                    </tfoot>
-                </table>
-                <small class="text-muted"><i class="bi bi-info-circle"></i> "veri yok" = o yıl o ayda gider girilmemiş (ortalamaya ve aktif ay sayısına dahil edilmez). Demirbaş giderleri bu dökümde yer almaz.</small>
             </div>
         </div>
 
-        <!-- TAHMİNİ AİDAT HESAPLAYICI -->
+        <!-- SATIR 1 SAĞ: TAHMİNİ AİDAT BELİRLEME -->
         <div class="col-lg-5">
             <div class="ah-card">
                 <h5><i class="bi bi-sliders"></i> Tahmini Aidat Belirleme</h5>
 
-                <div class="ah-switch-wrap mb-3">
+                <div class="mb-3">
                     <div class="form-check form-switch">
                         <input class="form-check-input" type="checkbox" id="chkDemirbas" @(demirbasDahil ? "checked" : "") style="cursor:pointer">
                         <label class="form-check-label" for="chkDemirbas" style="cursor:pointer">Demirbaş giderini de aidata dahil et</label>
                     </div>
                 </div>
 
-                <div class="mb-3">
-                    <label class="form-label mb-1" style="font-size:.85rem;font-weight:600">Artış / Enflasyon Oranı (%)</label>
-                    <div class="input-group">
-                        <input type="number" step="0.1" class="form-control" id="txtOran" value="@INV(otoArtis)">
-                        <button type="button" class="btn btn-outline-secondary" id="btnOto" title="Geçen yıla göre otomatik gider artışını uygula">
-                            <i class="bi bi-magic"></i> Oto (@P(otoArtis)%)
-                        </button>
+                <div class="row g-2 mb-3">
+                    <div class="col-sm-6">
+                        <label class="form-label mb-1" style="font-size:.82rem;font-weight:600">Genel Gider Artışı (%)</label>
+                        <div class="input-group input-group-sm">
+                            <input type="number" step="0.1" class="form-control" id="txtGenelOran" value="@INV(otoArtis)">
+                            <button type="button" class="btn btn-outline-secondary" id="btnOto" title="Geçen yıla göre otomatik artışı uygula">
+                                Oto (@P(otoArtis)%)
+                            </button>
+                        </div>
+                        <small class="text-muted" style="font-size:.73rem">Elektrik, su, bakım vb.</small>
                     </div>
-                    <small class="text-muted">Gelecek dönem için beklenen artış. Otomatik oran geçmiş gider artışından gelir; elle de girebilirsiniz.</small>
+                    <div class="col-sm-6">
+                        <label class="form-label mb-1" style="font-size:.82rem;font-weight:600">Asgari Ücret / Personel (%)</label>
+                        <div class="input-group input-group-sm">
+                            <input type="number" step="0.1" class="form-control" id="txtAsgariOran" value="@INV(otoArtis)">
+                        </div>
+                        <small class="text-muted" style="font-size:.73rem">Maaş, SSK/SGK kalemleri</small>
+                    </div>
                 </div>
 
                 <div class="ah-result mb-3">
-                    <div class="cap">Zamlı Tahmini Aylık Aidat (daire başına)</div>
+                    <div class="cap">@gelecekYil İçin Önerilen Aylık Aidat (daire başına)</div>
                     <div class="big"><span id="outTahmini">0</span> ₺</div>
                     <div class="cap">
                         Mevcut aidat <strong id="outMevcut">@P(mevcutAidat)</strong> ₺
@@ -371,30 +342,37 @@
                         {
                             <text>(@mevcutAidatDonem)</text>
                         }
-                        üzerine <strong><span id="outOran">0</span>%</strong> zam
+                        üzerine ağırlıklı <strong><span id="outAgirlikliOran">0</span>%</strong> artış
+                    </div>
+                    <div class="pill">
+                        @gelecekYil Başa Baş (Gider Bazlı): <strong id="outGelecekGereken">0</strong> ₺ / daire
                     </div>
                 </div>
 
                 <table class="ah-table">
                     <tbody>
                         <tr>
-                            <td>Mevcut aidat (@(mevcutTanimdan ? "Aidat Tanımlama" : "tablodaki en sık tutar"))</td>
+                            <td>Mevcut aidat (@(mevcutTanimdan ? "Aidat Tanımlama" : "en sık tutar"))</td>
                             <td class="num"><span id="outMevcut2">@P(mevcutAidat)</span> ₺</td>
                         </tr>
                         <tr>
-                            <td>Hesaba giren yıllık gider</td>
+                            <td>@seciliYil hesaba giren gider</td>
                             <td class="num"><span id="outYillik">0</span> ₺</td>
                         </tr>
                         <tr>
-                            <td>Giderleri karşılamak için gereken (daire/ay)</td>
+                            <td>@seciliYil gereken (daire/ay · @aySayisi ay)</td>
                             <td class="num"><span id="outGereken2">0</span> ₺</td>
                         </tr>
                         <tr>
-                            <td>Ort. fiilen toplanan (daire/ay)</td>
+                            <td>@seciliYil ort. toplanan (daire/ay)</td>
                             <td class="num"><span id="outToplanan">0</span> ₺</td>
                         </tr>
                         <tr>
-                            <td>Zamlı aidatın gideri karşılama oranı</td>
+                            <td>@gelecekYil beklenen bütçe toplamı</td>
+                            <td class="num"><span id="outGelecekYillik">0</span> ₺</td>
+                        </tr>
+                        <tr>
+                            <td>Önerilen aidatın @gelecekYil bütçesini karşılama oranı</td>
                             <td class="num"><span id="outKarsilama">—</span></td>
                         </tr>
                     </tbody>
@@ -403,83 +381,299 @@
                 @if (mevcutAidat <= 0)
                 {
                     <div class="alert alert-info py-2 px-3 mt-3 mb-0" style="font-size:.82rem">
-                        <i class="bi bi-info-circle"></i> Henüz belirlenmiş aidat kaydı bulunamadı; zam tabanı olarak
-                        giderlere göre <strong>gereken</strong> tutar kullanıldı. <a href="/AnaSayfa/AidatTanimlama">Aidat Tanımlama</a>
-                        ekranından aylık aidat girince burası otomatik olarak o tutara göre hesaplanır.
-                    </div>
-                }
-                else if (mevcutTanimdan)
-                {
-                    <div class="text-muted mt-2" style="font-size:.8rem">
-                        <i class="bi bi-info-circle"></i> Zam, fiilen toplanan gelire değil, <a href="/AnaSayfa/AidatTanimlama">Aidat Tanımlama</a>
-                        ekranında bu aya kadar tanımlanan en son aidata uygulanır.
-                    </div>
-                }
-                else
-                {
-                    <div class="text-muted mt-2" style="font-size:.8rem">
-                        <i class="bi bi-info-circle"></i> Zam, fiilen toplanan gelire değil, tablodaki belirlenmiş
-                        (en sık) aidata uygulanır — herkes düzenli ödemediğinden toplanan gelir taban alınmaz.
+                        <i class="bi bi-info-circle"></i> Henüz belirlenmiş aidat kaydı bulunamadı; taban olarak gider bazlı tutar kullanıldı.
                     </div>
                 }
 
-                <div id="uyari" class="alert alert-warning mt-3 mb-0" style="display:none;font-size:.85rem"></div>
+                <div id="uyari" class="alert alert-warning mt-3 mb-0" style="display:none;font-size:.84rem"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3 align-items-stretch">
+        <!-- SATIR 2 SOL: GELECEK YIL TAHMİNİ BÜTÇE (İŞLETME PROJESİ) -->
+        <div class="col-lg-7">
+            <div class="ah-card">
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-2">
+                    <h5 class="mb-0"><i class="bi bi-file-earmark-spreadsheet"></i> @gelecekYil Tahmini Bütçe (İşletme Projesi)</h5>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="btnSifirlaBeklenen" title="Oranlara göre yeniden hesapla">
+                        <i class="bi bi-arrow-counterclockwise"></i> Oranlardan Yenile
+                    </button>
+                </div>
+                <p class="text-muted mb-2" style="font-size:.8rem">
+                    Sağdaki <strong>Genel Artış</strong> ve <strong>Asgari Ücret Artışı</strong> oranlarına göre otomatik hesaplanır. İsterseniz yıllık tutarları elle yuvarlayabilirsiniz.
+                </p>
+                <div class="table-responsive">
+                    <table class="ah-table" id="tblBeklenen">
+                        <thead>
+                            <tr>
+                                <th>Gider Türü</th>
+                                <th style="text-align:right">@gelecekYil Yıllık Beklenen (₺)</th>
+                                <th style="text-align:right">@gelecekYil Aylık Beklenen (₺)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tbodyBeklenen"></tbody>
+                        <tfoot>
+                            <tr class="sum-row">
+                                <td>TOPLAM BEKLENEN</td>
+                                <td class="num" id="outBeklenenYillik">0 ₺</td>
+                                <td class="num" id="outBeklenenAylik">0 ₺</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+
+                <div class="mt-3">
+                    <label class="form-label mb-1" style="font-size:.84rem;font-weight:600">Toplantı / Bütçe Açıklama Notu (PDF/Word/Excel çıktısına eklenir)</label>
+                    <textarea id="txtNot" class="form-control" rows="3" style="font-size:.84rem">@varsayilanNot</textarea>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-end gap-2 mt-auto pt-3 ah-export-btns">
+                    <button type="button" class="btn btn-outline-danger btn-sm" onclick="exportRapor('pdf')">
+                        <i class="bi bi-file-earmark-pdf"></i> PDF İndir
+                    </button>
+                    <button type="button" class="btn btn-outline-success btn-sm" onclick="exportRapor('excel')">
+                        <i class="bi bi-file-earmark-excel"></i> Excel İndir
+                    </button>
+                    <button type="button" class="btn btn-outline-primary btn-sm" onclick="exportRapor('word')">
+                        <i class="bi bi-file-earmark-word"></i> Word İndir
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- SATIR 2 SAĞ: AY BAZINDA DÖKÜM -->
+        <div class="col-lg-5">
+            <div class="ah-card">
+                <h5><i class="bi bi-calendar3"></i> Ay Bazında İşletme Gideri (@oncekiYil vs @seciliYil)</h5>
+                <div class="table-responsive">
+                    <table class="ah-table">
+                        <thead>
+                            <tr>
+                                <th>Ay</th>
+                                <th style="text-align:right">@oncekiYil</th>
+                                <th style="text-align:right">@seciliYil</th>
+                                <th style="text-align:right">Değişim</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (int ay = 1; ay <= 12; ay++)
+                            {
+                                decimal p = aylikPrev[ay];
+                                decimal t = aylikThis[ay];
+                                bool pYok = p == 0;
+                                bool tYok = t == 0;
+                                string degisim;
+                                string dcls = "";
+                                if (pYok && tYok) { degisim = "—"; }
+                                else if (pYok) { degisim = "yeni"; dcls = "ah-chip-up"; }
+                                else if (tYok) { degisim = "veri yok"; dcls = "text-muted"; }
+                                else
+                                {
+                                    var d = ((t - p) / p) * 100;
+                                    degisim = (d >= 0 ? "+" : "") + d.ToString("0.#", System.Globalization.CultureInfo.GetCultureInfo("tr-TR")) + "%";
+                                    dcls = (t >= p ? "ah-chip-up" : "ah-chip-down");
+                                }
+                                <tr>
+                                    <td>@ayAdlari[ay]</td>
+                                    <td class="num">@(pYok ? "—" : P(p) + " ₺")</td>
+                                    <td class="num">@(tYok ? "—" : P(t) + " ₺")</td>
+                                    <td class="num @dcls">@degisim</td>
+                                </tr>
+                            }
+                        </tbody>
+                        <tfoot>
+                            <tr class="sum-row">
+                                <td>Aylık Ortalama</td>
+                                <td class="num">@P(avgPrev) ₺</td>
+                                <td class="num">@P(avgThis) ₺</td>
+                                <td class="num @(otoArtis >= 0 ? "ah-chip-up" : "ah-chip-down")">@(otoArtis >= 0 ? "+" : "")@P(otoArtis)%</td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <small class="text-muted"><i class="bi bi-info-circle"></i> "veri yok" = o yıl o ayda gider girilmemiş. Demirbaş giderleri bu dökümde yer almaz.</small>
             </div>
         </div>
     </div>
 </div>
 
+<form id="frmExport" method="post" action="/AnaSayfa/AidatHesaplamaExport" style="display:none">
+    <input type="hidden" name="format" id="expFormat" />
+    <input type="hidden" name="yil" value="@seciliYil" />
+    <input type="hidden" name="genelOran" id="expGenelOran" />
+    <input type="hidden" name="asgariOran" id="expAsgariOran" />
+    <input type="hidden" name="demirbasDahil" id="expDemirbas" />
+    <input type="hidden" name="onerilenAidat" id="expOnerilen" />
+    <input type="hidden" name="notMetni" id="expNot" />
+    <input type="hidden" name="beklenenJson" id="expBeklenenJson" />
+</form>
+
 <script>
     (function () {
-        var AIDAT_GIDER = parseFloat('@INV(aidatGider)');     // demirbaş hariç yıllık
-        var DEMIRBAS_GIDER = parseFloat('@INV(demirbasGider)'); // demirbaş yıllık
+        var GRUPLAR = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(gruplar.Select(g => new {
+            ad = g.Ad,
+            tutar = g.Tutar,
+            demirbas = g.Demirbas,
+            personel = g.Personel
+        })));
+        var AIDAT_GIDER = parseFloat('@INV(aidatGider)');
+        var DEMIRBAS_GIDER = parseFloat('@INV(demirbasGider)');
         var AY = parseInt('@aySayisi', 10) || 12;
         var DAIRE = parseInt('@daireSayisi', 10) || 0;
-        var TOPLANAN = parseFloat('@INV(toplananAidat)');       // yıllık toplanan aidat
-        var DEMIRBAS_GELIR = parseFloat('@INV(toplananDemirbas)'); // yıllık toplanan demirbaş geliri
-        var MEVCUT = parseFloat('@INV(mevcutAidat)');           // tablodaki en sık aidat (zam tabanı)
+        var TOPLANAN = parseFloat('@INV(toplananAidat)');
+        var DEMIRBAS_GELIR = parseFloat('@INV(toplananDemirbas)');
+        var MEVCUT = parseFloat('@INV(mevcutAidat)');
 
         var fmt = function (n) {
             if (!isFinite(n)) n = 0;
             return n.toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
         };
 
+        var parseTR = function (str) {
+            if (typeof str !== 'string') str = String(str || '');
+            var clean = str.trim().replace(/\./g, '').replace(',', '.');
+            var v = parseFloat(clean);
+            return isNaN(v) ? 0 : v;
+        };
+
+        var formatLiveTR = function (str) {
+            var s = String(str || '').replace(/[^\d,]/g, '');
+            if (!s) return '';
+            var parts = s.split(',');
+            var intPart = parts[0].replace(/^0+(?=\d)/, '');
+            intPart = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+            if (parts.length > 1) {
+                return intPart + ',' + parts.slice(1).join('').slice(0, 2);
+            }
+            return intPart;
+        };
+
         var chk = document.getElementById('chkDemirbas');
-        var oran = document.getElementById('txtOran');
+        var txtGenel = document.getElementById('txtGenelOran');
+        var txtAsgari = document.getElementById('txtAsgariOran');
         var btnOto = document.getElementById('btnOto');
+        var btnSifirla = document.getElementById('btnSifirlaBeklenen');
+        var tbodyBeklenen = document.getElementById('tbodyBeklenen');
         var uyari = document.getElementById('uyari');
+
+        var sonOnerilen = 0;
+        var beklenenSatirlar = [];
+
+        function getOran(inputEl) {
+            var v = parseFloat((inputEl.value || '0').replace(',', '.'));
+            return isNaN(v) ? 0 : v;
+        }
+
+        function oranlardanBeklenenOlustur() {
+            var rGenel = getOran(txtGenel);
+            var rAsgari = getOran(txtAsgari);
+            beklenenSatirlar = GRUPLAR
+                .filter(function (g) { return chk.checked || !g.demirbas; })
+                .map(function (g) {
+                    var r = g.personel ? rAsgari : rGenel;
+                    var yillik = Math.round(g.tutar * (1 + r / 100) * 100) / 100;
+                    return { Ad: g.ad, Yillik: yillik, Demirbas: g.demirbas, Personel: g.personel };
+                });
+            renderBeklenenTablo();
+            hesapla();
+        }
+
+        function renderBeklenenTablo() {
+            tbodyBeklenen.innerHTML = '';
+            beklenenSatirlar.forEach(function (satir, idx) {
+                var tr = document.createElement('tr');
+                if (satir.Demirbas) tr.className = 'demirbas-row';
+
+                var tdAd = document.createElement('td');
+                tdAd.textContent = satir.Ad + ' ';
+                if (satir.Demirbas) {
+                    tdAd.innerHTML += '<span class="ah-badge ah-badge-dem">Demirbaş</span>';
+                } else if (satir.Personel) {
+                    tdAd.innerHTML += '<span class="ah-badge ah-badge-per">Asgari Ücret</span>';
+                }
+
+                var tdYil = document.createElement('td');
+                tdYil.className = 'num';
+                var inp = document.createElement('input');
+                inp.type = 'text';
+                inp.inputMode = 'decimal';
+                inp.className = 'form-control form-control-sm ah-input-sm';
+                inp.value = fmt(satir.Yillik);
+                inp.setAttribute('data-idx', idx);
+                inp.addEventListener('input', function () {
+                    var oldVal = this.value;
+                    var pos = this.selectionStart || 0;
+                    var nonDotBefore = oldVal.slice(0, pos).replace(/\./g, '').length;
+
+                    var formatted = formatLiveTR(oldVal);
+                    this.value = formatted;
+
+                    // İmleci aynı rakam/virgül konumuna geri getir
+                    var newPos = 0, count = 0;
+                    while (newPos < formatted.length && count < nonDotBefore) {
+                        if (formatted.charAt(newPos) !== '.') count++;
+                        newPos++;
+                    }
+                    if (this.setSelectionRange) this.setSelectionRange(newPos, newPos);
+
+                    beklenenSatirlar[idx].Yillik = parseTR(formatted);
+                    var tdAy = this.parentNode.nextSibling;
+                    tdAy.textContent = fmt(beklenenSatirlar[idx].Yillik / 12) + ' ₺';
+                    hesapla();
+                });
+                inp.addEventListener('blur', function () {
+                    beklenenSatirlar[idx].Yillik = parseTR(this.value);
+                    this.value = fmt(beklenenSatirlar[idx].Yillik);
+                });
+                tdYil.appendChild(inp);
+
+                var tdAy = document.createElement('td');
+                tdAy.className = 'num';
+                tdAy.textContent = fmt(satir.Yillik / 12) + ' ₺';
+
+                tr.appendChild(tdAd);
+                tr.appendChild(tdYil);
+                tr.appendChild(tdAy);
+                tbodyBeklenen.appendChild(tr);
+            });
+        }
 
         function hesapla() {
             var yillikGider = AIDAT_GIDER + (chk.checked ? DEMIRBAS_GIDER : 0);
             var aylikGider = AY > 0 ? yillikGider / AY : 0;
-            var gereken = DAIRE > 0 ? aylikGider / DAIRE : 0; // giderleri karşılamak için gereken
+            var gereken = DAIRE > 0 ? aylikGider / DAIRE : 0;
 
-            var r = parseFloat((oran.value || '0').replace(',', '.'));
-            if (isNaN(r)) r = 0;
+            var beklenenYillik = beklenenSatirlar.reduce(function (acc, s) { return acc + (s.Yillik || 0); }, 0);
+            var beklenenAylik = beklenenYillik / 12;
+            var gelecekGereken = DAIRE > 0 ? (beklenenAylik / DAIRE) : 0;
 
-            // Zam, FİİLEN BELİRLENEN aidat (tablodaki en sık tutar) üzerine yapılır.
-            // Toplanan gelir herkes düzenli ödemediği için taban alınmaz.
-            // Mevcut aidat kaydı yoksa gidere göre gerekene düşülür.
-            var taban = MEVCUT > 0 ? MEVCUT : gereken;
-            var tahmini = taban * (1 + r / 100);
+            var agirlikliOran = yillikGider > 0
+                ? ((beklenenYillik - yillikGider) / yillikGider) * 100
+                : getOran(txtGenel);
 
-            // Bilgi amaçlı: fiilen ortalama toplanan (daire/ay)
+            var taban = MEVCUT > 0 ? MEVCUT : gelecekGereken;
+            var tahmini = MEVCUT > 0 ? MEVCUT * (1 + agirlikliOran / 100) : gelecekGereken;
+            sonOnerilen = Math.round(tahmini * 100) / 100;
+
             var yillikToplanan = TOPLANAN + (chk.checked ? DEMIRBAS_GELIR : 0);
             var ortToplanan = (DAIRE > 0 && AY > 0) ? (yillikToplanan / AY) / DAIRE : 0;
-
-            // Zamlı aidatın gideri karşılama oranı
-            var karsilama = gereken > 0 ? (tahmini / gereken) * 100 : 0;
+            var karsilama = gelecekGereken > 0 ? (tahmini / gelecekGereken) * 100 : 0;
 
             document.getElementById('outMevcut').textContent = fmt(MEVCUT);
             document.getElementById('outMevcut2').textContent = fmt(MEVCUT);
-            document.getElementById('outOran').textContent = (r % 1 === 0 ? r : r.toFixed(1));
+            document.getElementById('outAgirlikliOran').textContent = agirlikliOran.toFixed(1).replace('.', ',');
+            document.getElementById('outGelecekGereken').textContent = fmt(gelecekGereken);
             document.getElementById('outYillik').textContent = fmt(yillikGider);
             document.getElementById('outGereken2').textContent = fmt(gereken);
             document.getElementById('outToplanan').textContent = fmt(ortToplanan);
             document.getElementById('outTahmini').textContent = fmt(tahmini);
+            document.getElementById('outBeklenenYillik').textContent = fmt(beklenenYillik) + ' ₺';
+            document.getElementById('outBeklenenAylik').textContent = fmt(beklenenAylik) + ' ₺';
+            document.getElementById('outGelecekYillik').textContent = fmt(beklenenYillik) + ' ₺';
 
             var kEl = document.getElementById('outKarsilama');
-            if (gereken > 0) {
+            if (gelecekGereken > 0) {
                 kEl.textContent = '%' + karsilama.toLocaleString('tr-TR', { maximumFractionDigits: 0 });
                 kEl.style.color = karsilama >= 100 ? '#10b981' : '#ef4444';
             } else {
@@ -487,19 +681,37 @@
                 kEl.style.color = '';
             }
 
-            if (DAIRE > 0 && gereken > 0 && tahmini < gereken) {
-                var acik = (gereken - tahmini);
+            if (DAIRE > 0 && gelecekGereken > 0 && tahmini < gelecekGereken) {
+                var acik = (gelecekGereken - tahmini);
                 uyari.style.display = 'block';
-                uyari.innerHTML = '<i class="bi bi-exclamation-triangle"></i> Bu zamlı aidat gideri karşılamıyor. ' +
-                    'Daire başına aylık <strong>' + fmt(acik) + ' ₺</strong> açık kalır; oranı artırın.';
+                uyari.innerHTML = '<i class="bi bi-exclamation-triangle"></i> Bu zamlı aidat gelecek yılın beklenen bütçesini karşılamıyor. ' +
+                    'Daire başına aylık <strong>' + fmt(acik) + ' ₺</strong> açık kalır; oranları artırın.';
             } else {
                 uyari.style.display = 'none';
             }
         }
 
-        chk.addEventListener('change', hesapla);
-        oran.addEventListener('input', hesapla);
-        btnOto.addEventListener('click', function () { oran.value = '@INV(otoArtis)'; hesapla(); });
-        hesapla();
+        window.exportRapor = function (format) {
+            document.getElementById('expFormat').value = format;
+            document.getElementById('expGenelOran').value = getOran(txtGenel).toString().replace('.', ',');
+            document.getElementById('expAsgariOran').value = getOran(txtAsgari).toString().replace('.', ',');
+            document.getElementById('expDemirbas').value = chk.checked ? 'true' : 'false';
+            document.getElementById('expOnerilen').value = sonOnerilen.toString().replace('.', ',');
+            document.getElementById('expNot').value = document.getElementById('txtNot').value || '';
+            document.getElementById('expBeklenenJson').value = JSON.stringify(beklenenSatirlar);
+            document.getElementById('frmExport').submit();
+        };
+
+        chk.addEventListener('change', oranlardanBeklenenOlustur);
+        txtGenel.addEventListener('input', oranlardanBeklenenOlustur);
+        txtAsgari.addEventListener('input', oranlardanBeklenenOlustur);
+        btnSifirla.addEventListener('click', oranlardanBeklenenOlustur);
+        btnOto.addEventListener('click', function () {
+            txtGenel.value = '@INV(otoArtis)';
+            txtAsgari.value = '@INV(otoArtis)';
+            oranlardanBeklenenOlustur();
+        });
+
+        oranlardanBeklenenOlustur();
     })();
 </script>

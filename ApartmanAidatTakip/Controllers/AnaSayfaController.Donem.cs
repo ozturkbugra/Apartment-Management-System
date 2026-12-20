@@ -783,8 +783,20 @@ namespace ApartmanAidatTakip.Controllers
             return ad.Contains("demirba");
         }
 
+        // Bir gider türü adının personel / asgari ücret grubuna girip girmediğini belirler.
+        private static bool PersonelMi(string turAdi)
+        {
+            if (string.IsNullOrWhiteSpace(turAdi)) return false;
+            string ad = turAdi.Trim().ToLowerInvariant()
+                .Replace("ş", "s").Replace("ı", "i").Replace("i̇", "i")
+                .Replace("ğ", "g").Replace("ü", "u").Replace("ö", "o").Replace("ç", "c");
+            return ad.Contains("maas") || ad.Contains("ssk") || ad.Contains("sgk")
+                || ad.Contains("gorevli") || ad.Contains("personel") || ad.Contains("kapici");
+        }
+
         private class AidatHesaplamaCacheDto
         {
+            public string BinaAdi { get; set; }
             public List<int> Yillar { get; set; }
             public int DaireSayisi { get; set; }
             public int AySayisi { get; set; }
@@ -827,8 +839,13 @@ namespace ApartmanAidatTakip.Controllers
             int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
             int seciliYil = yil ?? DateTime.Now.Year;
 
-            var c = BinaCacheHelper.GetOrCompute(db, BinaID, string.Format("AidatHesaplama_{0}_{1}", BinaID, seciliYil), () =>
+            var c = BinaCacheHelper.GetOrCompute(db, BinaID, string.Format("AidatHesaplama_v2_{0}_{1}", BinaID, seciliYil), () =>
             {
+                string binaAdi = db.Binalars.AsNoTracking()
+                    .Where(x => x.BinaID == BinaID)
+                    .Select(x => x.BinaAdi)
+                    .FirstOrDefault() ?? "Apartman";
+
                 // Seçilebilir yıllar: giderlerin geçtiği yıllar + içinde bulunduğumuz yıl
                 var giderYillari = db.Giders.AsNoTracking()
                     .Where(x => x.BinaID == BinaID && x.Durum == "A" && x.GiderTarih != null)
@@ -840,22 +857,44 @@ namespace ApartmanAidatTakip.Controllers
                 giderYillari = giderYillari.OrderByDescending(x => x).ToList();
 
                 int daireSayisi = db.Dairelers.AsNoTracking().Count(x => x.BinaID == BinaID);
-                int aySayisi = (seciliYil == DateTime.Now.Year) ? DateTime.Now.Month : 12;
 
                 var giderler = (from g in db.Giders.AsNoTracking()
                                 join t in db.GiderTurus on g.GiderTuruID equals t.GiderTuruID
                                 where g.BinaID == BinaID && g.Durum == "A" && g.GiderTarih.Value.Year == seciliYil
                                 select new { t.GiderTuruID, t.GiderTuruAdi, g.GiderTutar }).ToList();
 
-                var gruplar = giderler
+                int oncekiYil = seciliYil - 1;
+                var oncekiGiderler = (from g in db.Giders.AsNoTracking()
+                                      join t in db.GiderTurus on g.GiderTuruID equals t.GiderTuruID
+                                      where g.BinaID == BinaID && g.Durum == "A" && g.GiderTarih.Value.Year == oncekiYil
+                                      select new { t.GiderTuruID, t.GiderTuruAdi, g.GiderTutar }).ToList();
+
+                var buYilMap = giderler
                     .GroupBy(x => new { x.GiderTuruID, x.GiderTuruAdi })
-                    .Select(x => new Models.AidatHesaplamaGrup
+                    .ToDictionary(x => x.Key.GiderTuruID, x => new { Ad = x.Key.GiderTuruAdi, Tutar = x.Sum(y => y.GiderTutar ?? 0) });
+
+                var oncekiMap = oncekiGiderler
+                    .GroupBy(x => new { x.GiderTuruID, x.GiderTuruAdi })
+                    .ToDictionary(x => x.Key.GiderTuruID, x => new { Ad = x.Key.GiderTuruAdi, Tutar = x.Sum(y => y.GiderTutar ?? 0) });
+
+                var tumTurIdler = buYilMap.Keys.Union(oncekiMap.Keys).Distinct().ToList();
+                var gruplar = tumTurIdler
+                    .Select(id =>
                     {
-                        Ad = x.Key.GiderTuruAdi,
-                        Tutar = x.Sum(y => y.GiderTutar ?? 0),
-                        Demirbas = x.Key.GiderTuruID == 6 || DemirbasMi(x.Key.GiderTuruAdi)
+                        var cur = buYilMap.ContainsKey(id) ? buYilMap[id] : null;
+                        var prev = oncekiMap.ContainsKey(id) ? oncekiMap[id] : null;
+                        string ad = cur != null ? cur.Ad : (prev != null ? prev.Ad : "Diğer");
+                        return new Models.AidatHesaplamaGrup
+                        {
+                            Ad = ad,
+                            Tutar = cur != null ? cur.Tutar : 0m,
+                            OncekiTutar = prev != null ? prev.Tutar : 0m,
+                            Demirbas = id == 6 || DemirbasMi(ad),
+                            Personel = PersonelMi(ad)
+                        };
                     })
                     .OrderByDescending(x => x.Tutar)
+                    .ThenByDescending(x => x.OncekiTutar)
                     .ToList();
 
                 decimal demirbasGider = gruplar.Where(x => x.Demirbas).Sum(x => x.Tutar);
@@ -865,15 +904,8 @@ namespace ApartmanAidatTakip.Controllers
                 decimal toplananAidat, toplananDemirbas;
                 AidatGelirHesapla(BinaID, seciliYil, out toplananAidat, out toplananDemirbas);
 
-                int oncekiYil = seciliYil - 1;
-                var oncekiGiderler = (from g in db.Giders.AsNoTracking()
-                                      join t in db.GiderTurus on g.GiderTuruID equals t.GiderTuruID
-                                      where g.BinaID == BinaID && g.Durum == "A" && g.GiderTarih.Value.Year == oncekiYil
-                                      select new { t.GiderTuruID, t.GiderTuruAdi, g.GiderTutar }).ToList();
-
-                System.Func<int, string, bool> oncekiDemirbasMi = (id, ad) => id == 6 || DemirbasMi(ad);
-                decimal oncekiDemirbasGider = oncekiGiderler.Where(x => oncekiDemirbasMi(x.GiderTuruID, x.GiderTuruAdi)).Sum(x => x.GiderTutar ?? 0);
-                decimal oncekiAidatGider = oncekiGiderler.Where(x => !oncekiDemirbasMi(x.GiderTuruID, x.GiderTuruAdi)).Sum(x => x.GiderTutar ?? 0);
+                decimal oncekiDemirbasGider = gruplar.Where(x => x.Demirbas).Sum(x => x.OncekiTutar);
+                decimal oncekiAidatGider = gruplar.Where(x => !x.Demirbas).Sum(x => x.OncekiTutar);
                 decimal oncekiToplamGider = oncekiDemirbasGider + oncekiAidatGider;
 
                 decimal oncekiToplananAidat, oncekiToplananDemirbas;
@@ -901,8 +933,9 @@ namespace ApartmanAidatTakip.Controllers
                     else aylikPrev[x.Ay] += tut;
                 }
 
-                int ayThis = ayliklar.Where(x => x.Yil == seciliYil).Select(x => x.Ay).Distinct().Count();
-                int ayPrev = ayliklar.Where(x => x.Yil == oncekiYil).Select(x => x.Ay).Distinct().Count();
+                int ayThis = ayliklar.Where(x => x.Yil == seciliYil && !demirbasIdSet.Contains(x.GiderTuruID ?? 0)).Select(x => x.Ay).Distinct().Count();
+                int ayPrev = ayliklar.Where(x => x.Yil == oncekiYil && !demirbasIdSet.Contains(x.GiderTuruID ?? 0)).Select(x => x.Ay).Distinct().Count();
+                int aySayisi = ayThis > 0 ? ayThis : ((seciliYil == DateTime.Now.Year) ? DateTime.Now.Month : 12);
 
                 decimal avgThis = ayThis > 0 ? aidatGider / ayThis : 0;
                 decimal avgPrev = ayPrev > 0 ? oncekiAidatGider / ayPrev : 0;
@@ -952,6 +985,7 @@ namespace ApartmanAidatTakip.Controllers
 
                 return new AidatHesaplamaCacheDto
                 {
+                    BinaAdi = binaAdi,
                     Yillar = giderYillari,
                     DaireSayisi = daireSayisi,
                     AySayisi = aySayisi,
@@ -981,6 +1015,7 @@ namespace ApartmanAidatTakip.Controllers
                 };
             });
 
+            ViewBag.BinaAdi = c.BinaAdi;
             ViewBag.Yillar = c.Yillar;
             ViewBag.Yil = seciliYil;
             ViewBag.DemirbasDahil = demirbasDahil;
@@ -1011,6 +1046,486 @@ namespace ApartmanAidatTakip.Controllers
             ViewBag.MevcutAidatKaynak = c.MevcutAidatKaynak;
 
             return View();
+        }
+
+        private class AidatBeklenenSatirDto
+        {
+            public string Ad { get; set; }
+            public decimal Yillik { get; set; }
+            public bool Demirbas { get; set; }
+            public bool Personel { get; set; }
+        }
+
+        [HttpPost]
+        public ActionResult AidatHesaplamaExport(
+            string format,
+            int yil,
+            decimal genelOran = 0,
+            decimal asgariOran = 0,
+            bool demirbasDahil = false,
+            decimal onerilenAidat = 0,
+            string notMetni = "",
+            string beklenenJson = "")
+        {
+            if (Request.Cookies["KullaniciBilgileri"] == null)
+                return RedirectToAction("Login", "AnaSayfa");
+
+            HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
+            int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
+
+            // Cache'deki veriyi veya taze veriyi al
+            var res = AidatHesaplama(yil, demirbasDahil) as ViewResult;
+            var gruplar = ViewBag.Gruplar as List<Models.AidatHesaplamaGrup> ?? new List<Models.AidatHesaplamaGrup>();
+            string binaAdi = (ViewBag.BinaAdi as string) ?? "Apartman";
+            int oncekiYil = (int)(ViewBag.OncekiYil ?? (yil - 1));
+            int daireSayisi = (int)(ViewBag.DaireSayisi ?? 0);
+            int ayThis = (int)(ViewBag.AyThis ?? 12);
+            int ayPrev = (int)(ViewBag.AyPrev ?? 12);
+            decimal mevcutAidat = (decimal)(ViewBag.MevcutAidat ?? 0m);
+            decimal toplananAidat = (decimal)(ViewBag.ToplananAidat ?? 0m);
+            decimal oncekiToplananAidat = (decimal)(ViewBag.OncekiToplananAidat ?? 0m);
+
+            var filtreliGruplar = demirbasDahil ? gruplar : gruplar.Where(x => !x.Demirbas).ToList();
+
+            List<AidatBeklenenSatirDto> beklenenListe = null;
+            if (!string.IsNullOrWhiteSpace(beklenenJson))
+            {
+                try
+                {
+                    beklenenListe = Newtonsoft.Json.JsonConvert.DeserializeObject<List<AidatBeklenenSatirDto>>(beklenenJson);
+                }
+                catch { beklenenListe = null; }
+            }
+
+            if (beklenenListe == null || beklenenListe.Count == 0)
+            {
+                beklenenListe = filtreliGruplar.Select(g =>
+                {
+                    decimal oran = g.Personel ? asgariOran : genelOran;
+                    // Eğer seçili yılda 12 aydan az veri varsa yıllıklaştırmak yerine mevcut tutarı oranla çarpıyoruz
+                    decimal yillik = Math.Round(g.Tutar * (1m + oran / 100m), 2);
+                    return new AidatBeklenenSatirDto { Ad = g.Ad, Yillik = yillik, Demirbas = g.Demirbas, Personel = g.Personel };
+                }).ToList();
+            }
+
+            decimal oncekiToplam = filtreliGruplar.Sum(x => x.OncekiTutar);
+            decimal buYilToplam = filtreliGruplar.Sum(x => x.Tutar);
+            decimal beklenenToplamYillik = beklenenListe.Sum(x => x.Yillik);
+            decimal beklenenToplamAylik = Math.Round(beklenenToplamYillik / 12m, 2);
+
+            decimal prevKisiBasi = (daireSayisi > 0 && ayPrev > 0) ? Math.Round((oncekiToplam / ayPrev) / daireSayisi, 2) : 0m;
+            decimal curKisiBasi = (daireSayisi > 0 && ayThis > 0) ? Math.Round((buYilToplam / ayThis) / daireSayisi, 2) : 0m;
+            decimal beklenenKisiBasi = daireSayisi > 0 ? Math.Round(beklenenToplamAylik / daireSayisi, 2) : 0m;
+            if (onerilenAidat <= 0) onerilenAidat = beklenenKisiBasi;
+
+            int gelecekYil = yil + 1;
+            string baslik = string.Format("İŞLETME PROJESİ - {0} TAHMİNİ BÜTÇE", gelecekYil);
+            var tr = CultureInfo.GetCultureInfo("tr-TR");
+            Func<decimal, string> F = d => d.ToString("#,##0.00", tr);
+            Func<decimal, decimal, string> Artis = (eski, yeni) =>
+            {
+                if (eski <= 0) return yeni > 0 ? "Yeni" : "—";
+                decimal p = Math.Round(((yeni - eski) / eski) * 100m, 0);
+                return (p >= 0 ? "%" : "%") + p.ToString("0", tr);
+            };
+
+            string dosyaAdiBaz = string.Format("IsletmeProjesi_{0}_{1}", gelecekYil, DateTime.Now.ToString("yyyyMMdd"));
+            string fmt = (format ?? "pdf").Trim().ToLowerInvariant();
+
+            if (fmt == "excel" || fmt == "xlsx")
+            {
+                using (var wb = new XLWorkbook())
+                {
+                    var ws = wb.Worksheets.Add("İşletme Projesi");
+                    ws.Style.Font.FontName = "Calibri";
+                    ws.Style.Font.FontSize = 11;
+
+                    ws.Cell(1, 1).Value = baslik;
+                    ws.Range(1, 1, 1, 4).Merge();
+                    ws.Cell(1, 1).Style.Font.Bold = true;
+                    ws.Cell(1, 1).Style.Font.FontSize = 14;
+                    ws.Cell(1, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+                    ws.Cell(2, 1).Value = binaAdi + "  |  Tarih: " + DateTime.Now.ToString("dd.MM.yyyy");
+                    ws.Range(2, 1, 2, 4).Merge();
+                    ws.Cell(2, 1).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+                    ws.Cell(2, 1).Style.Font.FontColor = XLColor.DarkGray;
+
+                    int r = 4;
+                    string[] h1 = { "GİDER TÜRÜ", oncekiYil + " YILI TOPLAM", yil + " YILI TOPLAM", "ARTIŞ" };
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var cell = ws.Cell(r, i + 1);
+                        cell.Value = h1[i];
+                        cell.Style.Font.Bold = true;
+                        cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#1e293b");
+                        cell.Style.Font.FontColor = XLColor.White;
+                        cell.Style.Alignment.Horizontal = i == 0 ? XLAlignmentHorizontalValues.Left : XLAlignmentHorizontalValues.Right;
+                    }
+                    r++;
+                    foreach (var g in filtreliGruplar)
+                    {
+                        ws.Cell(r, 1).Value = g.Ad;
+                        ws.Cell(r, 2).Value = g.OncekiTutar;
+                        ws.Cell(r, 3).Value = g.Tutar;
+                        ws.Cell(r, 4).Value = Artis(g.OncekiTutar, g.Tutar);
+                        ws.Cell(r, 2).Style.NumberFormat.Format = "#,##0.00 \"₺\"";
+                        ws.Cell(r, 3).Style.NumberFormat.Format = "#,##0.00 \"₺\"";
+                        ws.Cell(r, 4).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                        r++;
+                    }
+                    // Özet satırları
+                    Action<string, decimal, decimal, string> addSummary = (lbl, v1, v2, pct) =>
+                    {
+                        ws.Cell(r, 1).Value = lbl;
+                        ws.Cell(r, 2).Value = v1;
+                        ws.Cell(r, 3).Value = v2;
+                        ws.Cell(r, 4).Value = pct;
+                        ws.Range(r, 1, r, 4).Style.Font.Bold = true;
+                        ws.Range(r, 1, r, 4).Style.Fill.BackgroundColor = XLColor.FromHtml("#f1f5f9");
+                        ws.Cell(r, 2).Style.NumberFormat.Format = "#,##0.00 \"₺\"";
+                        ws.Cell(r, 3).Style.NumberFormat.Format = "#,##0.00 \"₺\"";
+                        ws.Cell(r, 4).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                        r++;
+                    };
+                    addSummary("TOPLAM", oncekiToplam, buYilToplam, Artis(oncekiToplam, buYilToplam));
+                    addSummary("DAİRE BAŞINA DÜŞEN (AYLIK)", prevKisiBasi, curKisiBasi, Artis(prevKisiBasi, curKisiBasi));
+                    addSummary("TOPLANAN AİDAT (YILLIK)", oncekiToplananAidat, toplananAidat, Artis(oncekiToplananAidat, toplananAidat));
+                    ws.Range(4, 1, r - 1, 4).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+                    ws.Range(4, 1, r - 1, 4).Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+
+                    r++;
+                    if (!string.IsNullOrWhiteSpace(notMetni))
+                    {
+                        ws.Cell(r, 1).Value = notMetni.Trim();
+                        ws.Range(r, 1, r, 4).Merge();
+                        ws.Cell(r, 1).Style.Alignment.WrapText = true;
+                        ws.Row(r).Height = 54;
+                        r += 2;
+                    }
+
+                    int t2Start = r;
+                    string[] h2 = { "GİDER TÜRÜ", gelecekYil + " YILLIK BEKLENEN", gelecekYil + " AYLIK BEKLENEN", "ORAN / NOT" };
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var cell = ws.Cell(r, i + 1);
+                        cell.Value = h2[i];
+                        cell.Style.Font.Bold = true;
+                        cell.Style.Fill.BackgroundColor = XLColor.FromHtml("#1e293b");
+                        cell.Style.Font.FontColor = XLColor.White;
+                        cell.Style.Alignment.Horizontal = i == 0 ? XLAlignmentHorizontalValues.Left : XLAlignmentHorizontalValues.Right;
+                    }
+                    r++;
+                    foreach (var b in beklenenListe)
+                    {
+                        ws.Cell(r, 1).Value = b.Ad;
+                        ws.Cell(r, 2).Value = b.Yillik;
+                        ws.Cell(r, 3).Value = Math.Round(b.Yillik / 12m, 2);
+                        ws.Cell(r, 4).Value = b.Personel ? ("Asgari/Personel (%" + asgariOran.ToString("0.#", tr) + ")") : ("Genel (%" + genelOran.ToString("0.#", tr) + ")");
+                        ws.Cell(r, 2).Style.NumberFormat.Format = "#,##0.00 \"₺\"";
+                        ws.Cell(r, 3).Style.NumberFormat.Format = "#,##0.00 \"₺\"";
+                        ws.Cell(r, 4).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                        r++;
+                    }
+                    ws.Cell(r, 1).Value = "TOPLAM";
+                    ws.Cell(r, 2).Value = beklenenToplamYillik;
+                    ws.Cell(r, 3).Value = beklenenToplamAylik;
+                    ws.Cell(r, 4).Value = "";
+                    ws.Range(r, 1, r, 4).Style.Font.Bold = true;
+                    ws.Range(r, 1, r, 4).Style.Fill.BackgroundColor = XLColor.FromHtml("#f1f5f9");
+                    ws.Cell(r, 2).Style.NumberFormat.Format = "#,##0.00 \"₺\"";
+                    ws.Cell(r, 3).Style.NumberFormat.Format = "#,##0.00 \"₺\"";
+                    r++;
+                    ws.Cell(r, 1).Value = "DAİRE BAŞI GEREKEN AYLIK AİDAT";
+                    ws.Cell(r, 2).Value = beklenenKisiBasi * 12m;
+                    ws.Cell(r, 3).Value = beklenenKisiBasi;
+                    ws.Cell(r, 4).Value = daireSayisi + " daire";
+                    ws.Range(r, 1, r, 4).Style.Font.Bold = true;
+                    ws.Cell(r, 2).Style.NumberFormat.Format = "#,##0.00 \"₺\"";
+                    ws.Cell(r, 3).Style.NumberFormat.Format = "#,##0.00 \"₺\"";
+                    ws.Cell(r, 4).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                    r++;
+                    ws.Cell(r, 1).Value = "ÖNERİLEN / ZAMLI AYLIK AİDAT";
+                    ws.Cell(r, 2).Value = onerilenAidat * 12m;
+                    ws.Cell(r, 3).Value = onerilenAidat;
+                    ws.Cell(r, 4).Value = "Mevcut: " + F(mevcutAidat) + " ₺";
+                    ws.Range(r, 1, r, 4).Style.Font.Bold = true;
+                    ws.Range(r, 1, r, 4).Style.Fill.BackgroundColor = XLColor.FromHtml("#dcfce7");
+                    ws.Cell(r, 2).Style.NumberFormat.Format = "#,##0.00 \"₺\"";
+                    ws.Cell(r, 3).Style.NumberFormat.Format = "#,##0.00 \"₺\"";
+                    ws.Cell(r, 4).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Right;
+                    r++;
+                    ws.Range(t2Start, 1, r - 1, 4).Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
+                    ws.Range(t2Start, 1, r - 1, 4).Style.Border.InsideBorder = XLBorderStyleValues.Thin;
+
+                    ws.Columns().AdjustToContents();
+                    using (var ms = new MemoryStream())
+                    {
+                        wb.SaveAs(ms);
+                        return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", dosyaAdiBaz + ".xlsx");
+                    }
+                }
+            }
+
+            if (fmt == "word" || fmt == "docx")
+            {
+                using (var ms = new MemoryStream())
+                {
+                    using (var wordDoc = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Create(ms, DocumentFormat.OpenXml.WordprocessingDocumentType.Document, true))
+                    {
+                        var mainPart = wordDoc.AddMainDocumentPart();
+                        mainPart.Document = new DocumentFormat.OpenXml.Wordprocessing.Document();
+                        var body = mainPart.Document.AppendChild(new DocumentFormat.OpenXml.Wordprocessing.Body());
+
+                        Func<string, bool, string, DocumentFormat.OpenXml.Wordprocessing.Paragraph> makePara = (txt, bold, align) =>
+                        {
+                            var p = new DocumentFormat.OpenXml.Wordprocessing.Paragraph();
+                            var pPr = new DocumentFormat.OpenXml.Wordprocessing.ParagraphProperties();
+                            if (align == "center") pPr.Append(new DocumentFormat.OpenXml.Wordprocessing.Justification { Val = DocumentFormat.OpenXml.Wordprocessing.JustificationValues.Center });
+                            pPr.Append(new DocumentFormat.OpenXml.Wordprocessing.SpacingBetweenLines { After = "120" });
+                            p.Append(pPr);
+                            var run = new DocumentFormat.OpenXml.Wordprocessing.Run();
+                            if (bold) run.Append(new DocumentFormat.OpenXml.Wordprocessing.RunProperties(new DocumentFormat.OpenXml.Wordprocessing.Bold()));
+                            run.Append(new DocumentFormat.OpenXml.Wordprocessing.Text(txt ?? ""));
+                            p.Append(run);
+                            return p;
+                        };
+
+                        Func<string, bool, bool, string, DocumentFormat.OpenXml.Wordprocessing.TableCell> makeCell = (txt, bold, right, bgHex) =>
+                        {
+                            var tc = new DocumentFormat.OpenXml.Wordprocessing.TableCell();
+                            var tcPr = new DocumentFormat.OpenXml.Wordprocessing.TableCellProperties();
+                            if (!string.IsNullOrEmpty(bgHex))
+                                tcPr.Append(new DocumentFormat.OpenXml.Wordprocessing.Shading { Val = DocumentFormat.OpenXml.Wordprocessing.ShadingPatternValues.Clear, Color = "auto", Fill = bgHex });
+                            tcPr.Append(new DocumentFormat.OpenXml.Wordprocessing.TableCellMargin(
+                                new DocumentFormat.OpenXml.Wordprocessing.TopMargin { Width = "60", Type = DocumentFormat.OpenXml.Wordprocessing.TableWidthUnitValues.Dxa },
+                                new DocumentFormat.OpenXml.Wordprocessing.BottomMargin { Width = "60", Type = DocumentFormat.OpenXml.Wordprocessing.TableWidthUnitValues.Dxa },
+                                new DocumentFormat.OpenXml.Wordprocessing.LeftMargin { Width = "100", Type = DocumentFormat.OpenXml.Wordprocessing.TableWidthUnitValues.Dxa },
+                                new DocumentFormat.OpenXml.Wordprocessing.RightMargin { Width = "100", Type = DocumentFormat.OpenXml.Wordprocessing.TableWidthUnitValues.Dxa }
+                            ));
+                            tc.Append(tcPr);
+                            var p = new DocumentFormat.OpenXml.Wordprocessing.Paragraph();
+                            var pPr = new DocumentFormat.OpenXml.Wordprocessing.ParagraphProperties(new DocumentFormat.OpenXml.Wordprocessing.SpacingBetweenLines { After = "0" });
+                            if (right) pPr.Append(new DocumentFormat.OpenXml.Wordprocessing.Justification { Val = DocumentFormat.OpenXml.Wordprocessing.JustificationValues.Right });
+                            p.Append(pPr);
+                            var run = new DocumentFormat.OpenXml.Wordprocessing.Run();
+                            var rPr = new DocumentFormat.OpenXml.Wordprocessing.RunProperties(new DocumentFormat.OpenXml.Wordprocessing.FontSize { Val = "20" });
+                            if (bold) rPr.Append(new DocumentFormat.OpenXml.Wordprocessing.Bold());
+                            if (bgHex == "1E293B") rPr.Append(new DocumentFormat.OpenXml.Wordprocessing.Color { Val = "FFFFFF" });
+                            run.Append(rPr);
+                            run.Append(new DocumentFormat.OpenXml.Wordprocessing.Text(txt ?? ""));
+                            p.Append(run);
+                            tc.Append(p);
+                            return tc;
+                        };
+
+                        Func<DocumentFormat.OpenXml.Wordprocessing.Table> createBorderedTable = () =>
+                        {
+                            var tbl = new DocumentFormat.OpenXml.Wordprocessing.Table();
+                            var tblPr = new DocumentFormat.OpenXml.Wordprocessing.TableProperties(
+                                new DocumentFormat.OpenXml.Wordprocessing.TableWidth { Width = "5000", Type = DocumentFormat.OpenXml.Wordprocessing.TableWidthUnitValues.Pct },
+                                new DocumentFormat.OpenXml.Wordprocessing.TableBorders(
+                                    new DocumentFormat.OpenXml.Wordprocessing.TopBorder { Val = DocumentFormat.OpenXml.Wordprocessing.BorderValues.Single, Size = 6, Color = "CBD5E1" },
+                                    new DocumentFormat.OpenXml.Wordprocessing.BottomBorder { Val = DocumentFormat.OpenXml.Wordprocessing.BorderValues.Single, Size = 6, Color = "CBD5E1" },
+                                    new DocumentFormat.OpenXml.Wordprocessing.LeftBorder { Val = DocumentFormat.OpenXml.Wordprocessing.BorderValues.Single, Size = 6, Color = "CBD5E1" },
+                                    new DocumentFormat.OpenXml.Wordprocessing.RightBorder { Val = DocumentFormat.OpenXml.Wordprocessing.BorderValues.Single, Size = 6, Color = "CBD5E1" },
+                                    new DocumentFormat.OpenXml.Wordprocessing.InsideHorizontalBorder { Val = DocumentFormat.OpenXml.Wordprocessing.BorderValues.Single, Size = 4, Color = "E2E8F0" },
+                                    new DocumentFormat.OpenXml.Wordprocessing.InsideVerticalBorder { Val = DocumentFormat.OpenXml.Wordprocessing.BorderValues.Single, Size = 4, Color = "E2E8F0" }
+                                )
+                            );
+                            tbl.Append(tblPr);
+                            return tbl;
+                        };
+
+                        body.Append(makePara(baslik, true, "center"));
+                        body.Append(makePara(binaAdi + "  |  Tarih: " + DateTime.Now.ToString("dd.MM.yyyy"), false, "center"));
+
+                        var t1 = createBorderedTable();
+                        var rH1 = new DocumentFormat.OpenXml.Wordprocessing.TableRow();
+                        rH1.Append(makeCell("GİDER TÜRÜ", true, false, "1E293B"));
+                        rH1.Append(makeCell(oncekiYil + " YILI TOPLAM", true, true, "1E293B"));
+                        rH1.Append(makeCell(yil + " YILI TOPLAM", true, true, "1E293B"));
+                        rH1.Append(makeCell("ARTIŞ", true, true, "1E293B"));
+                        t1.Append(rH1);
+
+                        foreach (var g in filtreliGruplar)
+                        {
+                            var row = new DocumentFormat.OpenXml.Wordprocessing.TableRow();
+                            row.Append(makeCell(g.Ad, false, false, null));
+                            row.Append(makeCell(F(g.OncekiTutar) + " ₺", false, true, null));
+                            row.Append(makeCell(F(g.Tutar) + " ₺", false, true, null));
+                            row.Append(makeCell(Artis(g.OncekiTutar, g.Tutar), false, true, null));
+                            t1.Append(row);
+                        }
+                        Action<string, string, string, string, string> addWRow = (c1, c2, c3, c4, bg) =>
+                        {
+                            var row = new DocumentFormat.OpenXml.Wordprocessing.TableRow();
+                            row.Append(makeCell(c1, true, false, bg));
+                            row.Append(makeCell(c2, true, true, bg));
+                            row.Append(makeCell(c3, true, true, bg));
+                            row.Append(makeCell(c4, true, true, bg));
+                            t1.Append(row);
+                        };
+                        addWRow("TOPLAM", F(oncekiToplam) + " ₺", F(buYilToplam) + " ₺", Artis(oncekiToplam, buYilToplam), "F1F5F9");
+                        addWRow("DAİRE BAŞINA DÜŞEN (AYLIK)", F(prevKisiBasi) + " ₺", F(curKisiBasi) + " ₺", Artis(prevKisiBasi, curKisiBasi), "F1F5F9");
+                        addWRow("TOPLANAN AİDAT (YILLIK)", F(oncekiToplananAidat) + " ₺", F(toplananAidat) + " ₺", Artis(oncekiToplananAidat, toplananAidat), "F1F5F9");
+                        body.Append(t1);
+
+                        body.Append(makePara("", false, "left"));
+                        if (!string.IsNullOrWhiteSpace(notMetni))
+                        {
+                            foreach (var line in notMetni.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries))
+                                body.Append(makePara(line, false, "center"));
+                        }
+
+                        var t2 = createBorderedTable();
+                        var rH2 = new DocumentFormat.OpenXml.Wordprocessing.TableRow();
+                        rH2.Append(makeCell("GİDER TÜRÜ", true, false, "1E293B"));
+                        rH2.Append(makeCell(gelecekYil + " YILLIK BEKLENEN", true, true, "1E293B"));
+                        rH2.Append(makeCell(gelecekYil + " AYLIK BEKLENEN", true, true, "1E293B"));
+                        t2.Append(rH2);
+
+                        foreach (var b in beklenenListe)
+                        {
+                            var row = new DocumentFormat.OpenXml.Wordprocessing.TableRow();
+                            row.Append(makeCell(b.Ad, false, false, null));
+                            row.Append(makeCell(F(b.Yillik) + " ₺", false, true, null));
+                            row.Append(makeCell(F(Math.Round(b.Yillik / 12m, 2)) + " ₺", false, true, null));
+                            t2.Append(row);
+                        }
+                        var rTot = new DocumentFormat.OpenXml.Wordprocessing.TableRow();
+                        rTot.Append(makeCell("TOPLAM", true, false, "F1F5F9"));
+                        rTot.Append(makeCell(F(beklenenToplamYillik) + " ₺", true, true, "F1F5F9"));
+                        rTot.Append(makeCell(F(beklenenToplamAylik) + " ₺", true, true, "F1F5F9"));
+                        t2.Append(rTot);
+
+                        var rGerek = new DocumentFormat.OpenXml.Wordprocessing.TableRow();
+                        rGerek.Append(makeCell("DAİRE BAŞI GEREKEN AYLIK AİDAT (" + daireSayisi + " daire)", true, false, "F1F5F9"));
+                        rGerek.Append(makeCell(F(beklenenKisiBasi * 12m) + " ₺", true, true, "F1F5F9"));
+                        rGerek.Append(makeCell(F(beklenenKisiBasi) + " ₺", true, true, "F1F5F9"));
+                        t2.Append(rGerek);
+
+                        var rOner = new DocumentFormat.OpenXml.Wordprocessing.TableRow();
+                        rOner.Append(makeCell("ÖNERİLEN / ZAMLI AYLIK AİDAT", true, false, "DCFCE7"));
+                        rOner.Append(makeCell(F(onerilenAidat * 12m) + " ₺", true, true, "DCFCE7"));
+                        rOner.Append(makeCell(F(onerilenAidat) + " ₺", true, true, "DCFCE7"));
+                        t2.Append(rOner);
+
+                        body.Append(t2);
+                        mainPart.Document.Save();
+                    }
+                    return File(ms.ToArray(), "application/vnd.openxmlformats-officedocument.wordprocessingml.document", dosyaAdiBaz + ".docx");
+                }
+            }
+
+            // Varsayılan: PDF (iTextSharp)
+            using (var ms = new MemoryStream())
+            {
+                var doc = new Document(PageSize.A4, 30, 30, 28, 28);
+                PdfWriter.GetInstance(doc, ms).CloseStream = false;
+                doc.Open();
+
+                string arialPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), "arial.ttf");
+                BaseFont bf = System.IO.File.Exists(arialPath)
+                    ? BaseFont.CreateFont(arialPath, BaseFont.IDENTITY_H, BaseFont.EMBEDDED)
+                    : BaseFont.CreateFont(BaseFont.HELVETICA, BaseFont.CP1250, BaseFont.NOT_EMBEDDED);
+
+                Font fTitle = new Font(bf, 13, Font.BOLD, new BaseColor(15, 23, 42));
+                Font fSub = new Font(bf, 9, Font.NORMAL, new BaseColor(100, 116, 139));
+                Font fHead = new Font(bf, 9, Font.BOLD, BaseColor.WHITE);
+                Font fCell = new Font(bf, 9, Font.NORMAL, new BaseColor(30, 41, 59));
+                Font fBold = new Font(bf, 9, Font.BOLD, new BaseColor(15, 23, 42));
+                Font fNote = new Font(bf, 9, Font.ITALIC, new BaseColor(51, 65, 85));
+
+                var pTitle = new Paragraph(baslik, fTitle) { Alignment = Element.ALIGN_CENTER, SpacingAfter = 3 };
+                var pSub = new Paragraph(binaAdi + "  |  Çıktı Tarihi: " + DateTime.Now.ToString("dd.MM.yyyy"), fSub) { Alignment = Element.ALIGN_CENTER, SpacingAfter = 12 };
+                doc.Add(pTitle);
+                doc.Add(pSub);
+
+                Func<string, Font, int, BaseColor, PdfPCell> pdfCell = (txt, font, align, bg) =>
+                {
+                    var cell = new PdfPCell(new Phrase(txt ?? "", font))
+                    {
+                        HorizontalAlignment = align,
+                        VerticalAlignment = Element.ALIGN_MIDDLE,
+                        PaddingTop = 5,
+                        PaddingBottom = 5,
+                        PaddingLeft = 7,
+                        PaddingRight = 7,
+                        BorderColor = new BaseColor(203, 213, 225)
+                    };
+                    if (bg != null) cell.BackgroundColor = bg;
+                    return cell;
+                };
+
+                var hdrBg = new BaseColor(30, 41, 59);
+                var sumBg = new BaseColor(241, 245, 249);
+                var okBg = new BaseColor(220, 252, 231);
+
+                var tbl1 = new PdfPTable(4) { WidthPercentage = 100, SpacingAfter = 12 };
+                tbl1.SetWidths(new float[] { 38f, 23f, 23f, 16f });
+                tbl1.AddCell(pdfCell("GİDER TÜRÜ", fHead, Element.ALIGN_LEFT, hdrBg));
+                tbl1.AddCell(pdfCell(oncekiYil + " YILI TOPLAM", fHead, Element.ALIGN_RIGHT, hdrBg));
+                tbl1.AddCell(pdfCell(yil + " YILI TOPLAM", fHead, Element.ALIGN_RIGHT, hdrBg));
+                tbl1.AddCell(pdfCell("ARTIŞ", fHead, Element.ALIGN_RIGHT, hdrBg));
+
+                foreach (var g in filtreliGruplar)
+                {
+                    tbl1.AddCell(pdfCell(g.Ad, fCell, Element.ALIGN_LEFT, null));
+                    tbl1.AddCell(pdfCell(F(g.OncekiTutar) + " ₺", fCell, Element.ALIGN_RIGHT, null));
+                    tbl1.AddCell(pdfCell(F(g.Tutar) + " ₺", fCell, Element.ALIGN_RIGHT, null));
+                    tbl1.AddCell(pdfCell(Artis(g.OncekiTutar, g.Tutar), fCell, Element.ALIGN_RIGHT, null));
+                }
+                tbl1.AddCell(pdfCell("TOPLAM", fBold, Element.ALIGN_LEFT, sumBg));
+                tbl1.AddCell(pdfCell(F(oncekiToplam) + " ₺", fBold, Element.ALIGN_RIGHT, sumBg));
+                tbl1.AddCell(pdfCell(F(buYilToplam) + " ₺", fBold, Element.ALIGN_RIGHT, sumBg));
+                tbl1.AddCell(pdfCell(Artis(oncekiToplam, buYilToplam), fBold, Element.ALIGN_RIGHT, sumBg));
+
+                tbl1.AddCell(pdfCell("DAİRE BAŞINA DÜŞEN (AYLIK)", fBold, Element.ALIGN_LEFT, sumBg));
+                tbl1.AddCell(pdfCell(F(prevKisiBasi) + " ₺", fBold, Element.ALIGN_RIGHT, sumBg));
+                tbl1.AddCell(pdfCell(F(curKisiBasi) + " ₺", fBold, Element.ALIGN_RIGHT, sumBg));
+                tbl1.AddCell(pdfCell(Artis(prevKisiBasi, curKisiBasi), fBold, Element.ALIGN_RIGHT, sumBg));
+
+                tbl1.AddCell(pdfCell("TOPLANAN AİDAT (YILLIK)", fBold, Element.ALIGN_LEFT, sumBg));
+                tbl1.AddCell(pdfCell(F(oncekiToplananAidat) + " ₺", fBold, Element.ALIGN_RIGHT, sumBg));
+                tbl1.AddCell(pdfCell(F(toplananAidat) + " ₺", fBold, Element.ALIGN_RIGHT, sumBg));
+                tbl1.AddCell(pdfCell(Artis(oncekiToplananAidat, toplananAidat), fBold, Element.ALIGN_RIGHT, sumBg));
+                doc.Add(tbl1);
+
+                if (!string.IsNullOrWhiteSpace(notMetni))
+                {
+                    var pNote = new Paragraph(notMetni.Trim(), fNote) { Alignment = Element.ALIGN_CENTER, SpacingBefore = 4, SpacingAfter = 12 };
+                    doc.Add(pNote);
+                }
+
+                var tbl2 = new PdfPTable(3) { WidthPercentage = 100 };
+                tbl2.SetWidths(new float[] { 46f, 27f, 27f });
+                tbl2.AddCell(pdfCell("GİDER TÜRÜ", fHead, Element.ALIGN_LEFT, hdrBg));
+                tbl2.AddCell(pdfCell(gelecekYil + " YILLIK BEKLENEN", fHead, Element.ALIGN_RIGHT, hdrBg));
+                tbl2.AddCell(pdfCell(gelecekYil + " AYLIK BEKLENEN", fHead, Element.ALIGN_RIGHT, hdrBg));
+
+                foreach (var b in beklenenListe)
+                {
+                    tbl2.AddCell(pdfCell(b.Ad, fCell, Element.ALIGN_LEFT, null));
+                    tbl2.AddCell(pdfCell(F(b.Yillik) + " ₺", fCell, Element.ALIGN_RIGHT, null));
+                    tbl2.AddCell(pdfCell(F(Math.Round(b.Yillik / 12m, 2)) + " ₺", fCell, Element.ALIGN_RIGHT, null));
+                }
+                tbl2.AddCell(pdfCell("TOPLAM", fBold, Element.ALIGN_LEFT, sumBg));
+                tbl2.AddCell(pdfCell(F(beklenenToplamYillik) + " ₺", fBold, Element.ALIGN_RIGHT, sumBg));
+                tbl2.AddCell(pdfCell(F(beklenenToplamAylik) + " ₺", fBold, Element.ALIGN_RIGHT, sumBg));
+
+                tbl2.AddCell(pdfCell("DAİRE BAŞI GEREKEN AYLIK AİDAT (" + daireSayisi + " daire)", fBold, Element.ALIGN_LEFT, sumBg));
+                tbl2.AddCell(pdfCell(F(beklenenKisiBasi * 12m) + " ₺", fBold, Element.ALIGN_RIGHT, sumBg));
+                tbl2.AddCell(pdfCell(F(beklenenKisiBasi) + " ₺", fBold, Element.ALIGN_RIGHT, sumBg));
+
+                tbl2.AddCell(pdfCell("ÖNERİLEN / ZAMLI AYLIK AİDAT", fBold, Element.ALIGN_LEFT, okBg));
+                tbl2.AddCell(pdfCell(F(onerilenAidat * 12m) + " ₺", fBold, Element.ALIGN_RIGHT, okBg));
+                tbl2.AddCell(pdfCell(F(onerilenAidat) + " ₺", fBold, Element.ALIGN_RIGHT, okBg));
+                doc.Add(tbl2);
+
+                doc.Close();
+                return File(ms.ToArray(), "application/pdf", dosyaAdiBaz + ".pdf");
+            }
         }
 
         // ============================================================
