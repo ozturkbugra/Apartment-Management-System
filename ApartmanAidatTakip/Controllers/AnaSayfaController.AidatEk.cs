@@ -1320,6 +1320,43 @@ namespace ApartmanAidatTakip.Controllers
                     .FirstOrDefault();
                 decimal aylikAidatTutar = sonTanim?.Tutar ?? 0;
 
+                var daireIDler = daireler.Select(d => d.DaireID).ToList();
+                var makbuzTarihleri = db.Makbuzs.AsNoTracking()
+                    .Where(x => x.BinaID == BinaID && x.Durum == "A" && x.DaireID != null && x.MakbuzTarihi != null && daireIDler.Contains(x.DaireID.Value))
+                    .Select(x => new { x.MakbuzID, DaireID = x.DaireID.Value, Tarih = x.MakbuzTarihi.Value })
+                    .ToList();
+
+                var makbuzTarihMap = makbuzTarihleri.ToDictionary(x => x.MakbuzID, x => x.Tarih);
+
+                var makbuzSatirlari = db.MakbuzSatirs.AsNoTracking()
+                    .Where(x => x.BinaID == BinaID && x.Durum == "A" && x.EkMiAidatMi == "A" && x.DaireID != null && x.MakbuzID != null && x.YilAdi != null && daireIDler.Contains(x.DaireID.Value))
+                    .Select(x => new { DaireID = x.DaireID.Value, MakbuzID = x.MakbuzID.Value, x.AyAdi, Yil = x.YilAdi.Value })
+                    .ToList();
+
+                var donemOdemeMap = new Dictionary<int, List<Tuple<int, int, int>>>();
+                foreach (var ms in makbuzSatirlari)
+                {
+                    DateTime mTarih;
+                    if (!makbuzTarihMap.TryGetValue(ms.MakbuzID, out mTarih)) continue;
+                    int ayNo = AyKoduBul(ms.AyAdi);
+                    if (ayNo == 0 || ms.Yil < 2000 || ms.Yil > 2100) continue;
+
+                    int gunFarki = (mTarih.Date - new DateTime(ms.Yil, ayNo, 1)).Days + 1;
+                    if (gunFarki < 1 || gunFarki > 90) continue;
+
+                    List<Tuple<int, int, int>> list;
+                    if (!donemOdemeMap.TryGetValue(ms.DaireID, out list))
+                    {
+                        list = new List<Tuple<int, int, int>>();
+                        donemOdemeMap[ms.DaireID] = list;
+                    }
+                    list.Add(Tuple.Create(ms.Yil, ayNo, gunFarki));
+                }
+
+                var fallbackMakbuzMap = makbuzTarihleri
+                    .GroupBy(x => x.DaireID)
+                    .ToDictionary(g => g.Key, g => g.OrderBy(m => m.Tarih).Select(m => m.Tarih.Day).ToList());
+
                 var liste = new List<BorcluDaireListe>();
                 foreach (var d in daireler)
                 {
@@ -1329,6 +1366,65 @@ namespace ApartmanAidatTakip.Controllers
                     int aySayisi = aList.Count;
                     int ekSayisi = eList.Count;
                     bool coklu = aySayisi > 1 || (aySayisi == 0 && aylikAidatTutar > 0 && (d.Borc ?? 0) >= (aylikAidatTutar * 1.5m));
+
+                    int? ortGun = null;
+                    bool sonOdemelerGecikiyor = false;
+
+                    List<Tuple<int, int, int>> donemOdemeleri;
+                    if (donemOdemeMap.TryGetValue(d.DaireID, out donemOdemeleri) && donemOdemeleri.Count > 0)
+                    {
+                        var son12 = donemOdemeleri
+                            .GroupBy(x => new { Yil = x.Item1, Ay = x.Item2 })
+                            .Select(g => new { g.Key.Yil, g.Key.Ay, Gun = g.Max(x => x.Item3) })
+                            .OrderBy(x => x.Yil).ThenBy(x => x.Ay)
+                            .ToList();
+
+                        if (son12.Count > 12)
+                        {
+                            son12 = son12.Skip(son12.Count - 12).ToList();
+                        }
+
+                        var siraliGunler = son12.Select(x => x.Gun).OrderBy(x => x).ToList();
+                        int sayi = siraliGunler.Count;
+                        double medyan = (sayi % 2 == 1)
+                            ? siraliGunler[sayi / 2]
+                            : (siraliGunler[(sayi / 2) - 1] + siraliGunler[sayi / 2]) / 2.0;
+                        ortGun = (int)Math.Round(medyan);
+
+                        if (son12.Count >= 4)
+                        {
+                            double son3Ort = son12.Skip(son12.Count - 3).Average(x => x.Gun);
+                            if (son3Ort > 30 && son3Ort >= medyan + 2.5)
+                            {
+                                sonOdemelerGecikiyor = true;
+                            }
+                        }
+                    }
+                    else if (fallbackMakbuzMap.ContainsKey(d.DaireID) && fallbackMakbuzMap[d.DaireID].Count > 0)
+                    {
+                        var gunler = fallbackMakbuzMap[d.DaireID];
+                        if (gunler.Count > 12) gunler = gunler.Skip(gunler.Count - 12).ToList();
+                        var sirali = gunler.OrderBy(x => x).ToList();
+                        int sayi = sirali.Count;
+                        double medyan = (sayi % 2 == 1)
+                            ? sirali[sayi / 2]
+                            : (sirali[(sayi / 2) - 1] + sirali[sayi / 2]) / 2.0;
+                        ortGun = (int)Math.Round(medyan);
+                    }
+
+                    DateTime? enEskiBorcDonem = null;
+                    foreach (var a in aList)
+                    {
+                        int ayNo = AyKoduBul(a.AidatAy);
+                        if (ayNo > 0 && a.AidatYil.HasValue)
+                        {
+                            var dt = new DateTime(a.AidatYil.Value, ayNo, 1);
+                            if (!enEskiBorcDonem.HasValue || dt < enEskiBorcDonem.Value)
+                            {
+                                enEskiBorcDonem = dt;
+                            }
+                        }
+                    }
 
                     liste.Add(new BorcluDaireListe
                     {
@@ -1343,11 +1439,39 @@ namespace ApartmanAidatTakip.Controllers
                         GecikenEkSayisi = ekSayisi,
                         BorcluAylar = aList.Select(a => a.AidatAy + " " + a.AidatYil).ToList(),
                         BorcluEkler = eList.Select(e => e.EkAy + " " + e.EkYil + " (Demirbaş)").ToList(),
-                        CokluBorcluMu = coklu
+                        CokluBorcluMu = coklu,
+                        OrtalamaOdemeGunu = ortGun,
+                        SonOdemelerGecikiyorMu = sonOdemelerGecikiyor,
+                        EnEskiBorcluDonemBaslangic = enEskiBorcDonem
                     });
                 }
                 return liste;
             });
+
+            DateTime bugun = DateTime.Today;
+            foreach (var item in tumListe)
+            {
+                if (item.OrtalamaOdemeGunu.HasValue)
+                {
+                    DateTime referansDonem = item.EnEskiBorcluDonemBaslangic ?? new DateTime(bugun.Year, bugun.Month, 1);
+                    DateTime beklenenTarih = referansDonem.AddDays(item.OrtalamaOdemeGunu.Value - 1);
+                    if (bugun > beklenenTarih)
+                    {
+                        item.OdemeUnutulmusOlabilir = true;
+                        item.GecikenGunSayisi = (bugun - beklenenTarih).Days;
+                    }
+                    else
+                    {
+                        item.OdemeUnutulmusOlabilir = false;
+                        item.GecikenGunSayisi = 0;
+                    }
+                }
+                else
+                {
+                    item.OdemeUnutulmusOlabilir = false;
+                    item.GecikenGunSayisi = 0;
+                }
+            }
 
             ViewBag.ToplamBorcluSayisi = tumListe.Count;
             ViewBag.CokluBorcluSayisi = tumListe.Count(x => x.CokluBorcluMu);
@@ -1366,6 +1490,11 @@ namespace ApartmanAidatTakip.Controllers
             {
                 gosterilenListe = tumListe.Where(x => !x.CokluBorcluMu).ToList();
             }
+
+            gosterilenListe = gosterilenListe
+                .OrderByDescending(x => x.OdemeUnutulmusOlabilir)
+                .ThenBy(x => x.DaireNo)
+                .ToList();
 
             ViewBag.BorcluDaireler = gosterilenListe;
             return View();

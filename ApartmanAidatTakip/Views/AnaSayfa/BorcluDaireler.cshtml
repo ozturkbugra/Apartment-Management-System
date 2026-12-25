@@ -227,6 +227,48 @@
         color: inherit;
     }
 
+    /* Ortalama Ödeme Günü & Öne Çıkarma */
+    .row-payment-forgotten {
+        background-color: #fffbeb;
+        border-left: 4px solid #f59e0b;
+    }
+
+        .row-payment-forgotten:hover {
+            background-color: #fef3c7 !important;
+        }
+
+    .avg-pay-day {
+        font-weight: 600;
+        font-size: 0.85rem;
+        color: #334155;
+    }
+
+    .badge-forgotten {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: #fef3c7;
+        color: #b45309;
+        border: 1px solid #fcd34d;
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+    .badge-drift {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        background: #e0f2fe;
+        color: #0369a1;
+        border: 1px solid #7dd3fc;
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
     /* ===================== DARK MODE (ayrı katman) ===================== */
     html.dark-mode .action-toolbar,
     html.dark-mode .table-card,
@@ -306,6 +348,37 @@
         background-color: rgba(29, 111, 66, 0.2) !important;
         color: #4ade80 !important;
     }
+
+    html.dark-mode .row-payment-forgotten {
+        background-color: rgba(245, 158, 11, 0.08) !important;
+        border-left: 4px solid #f59e0b !important;
+    }
+
+        html.dark-mode .row-payment-forgotten:hover {
+            background-color: rgba(245, 158, 11, 0.14) !important;
+        }
+
+    html.dark-mode .avg-pay-day {
+        color: var(--dm-text) !important;
+    }
+
+    html.dark-mode .badge-forgotten {
+        background: rgba(245, 158, 11, 0.18) !important;
+        color: #fbbf24 !important;
+        border-color: rgba(245, 158, 11, 0.4) !important;
+    }
+
+    html.dark-mode .badge-drift {
+        background: rgba(56, 189, 248, 0.15) !important;
+        color: #38bdf8 !important;
+        border-color: rgba(56, 189, 248, 0.35) !important;
+    }
+
+    html.dark-mode .btn-whatsapp,
+    html.dark-mode .btn-whatsapp:hover,
+    html.dark-mode .btn-whatsapp:focus {
+        color: #ffffff !important;
+    }
 </style>
 
 <div class="container-fluid py-4">
@@ -366,6 +439,7 @@
                         <th>Ad Soyad & İletİŞİm</th>
                         <th>Durum & TC</th>
                         <th>Gecİken Dönem</th>
+                        <th>Ortalama Ödeme Günü</th>
                         <th>Toplam Borç</th>
                         <th class="text-end">Aksİyon</th>
                     </tr>
@@ -376,7 +450,7 @@
                         string ayBilgi = item.GecikenAySayisi > 1 ? "%20(" + item.GecikenAySayisi + "%20ayl%C4%B1k)" : "";
                         string link = "https://wa.me/+90" + item.Telefon + "?text=Merhaba,%20Say%C4%B1n%20" + item.AdSoyad + ",%20" + item.Borc.ToString("N2") + "%20TL" + ayBilgi + "%20aidat%20borcunuz%20bulunmaktad%C4%B1r.%20L%C3%BCtfen%20%C3%B6deme%20yap%C4%B1n%C4%B1z.";
 
-                        <tr>
+                        <tr class="@(item.OdemeUnutulmusOlabilir ? "row-payment-forgotten" : "")">
                             <td>
                                 <span class="daire-badge">
                                     <i class="bi bi-house-door me-1"></i> No: @item.DaireNo
@@ -428,6 +502,38 @@
                                     <div class="small text-muted mt-1" style="font-size:0.75rem;">
                                         <i class="bi bi-tag me-1"></i>@string.Join(", ", item.BorcluEkler)
                                     </div>
+                                }
+                            </td>
+                            <td>
+                                @if (item.OrtalamaOdemeGunu.HasValue)
+                                {
+                                    <div class="avg-pay-day">
+                                        <i class="bi bi-calendar-check me-1 text-primary"></i>
+                                        @if (item.OrtalamaOdemeGunu.Value <= 31)
+                                        {
+                                            <text>Her ayın @item.OrtalamaOdemeGunu.Value. günü</text>
+                                        }
+                                        else
+                                        {
+                                            <text>Sonraki ayın @(item.OrtalamaOdemeGunu.Value - 30). günü</text>
+                                        }
+                                    </div>
+                                    if (item.OdemeUnutulmusOlabilir)
+                                    {
+                                        <div class="badge-forgotten mt-1">
+                                            <i class="bi bi-bell-fill"></i> Ödemeyi unutmuş olabilir (@item.GecikenGunSayisi gün gecikti)
+                                        </div>
+                                    }
+                                    else if (item.SonOdemelerGecikiyorMu)
+                                    {
+                                        <div class="badge-drift mt-1">
+                                            <i class="bi bi-graph-up-arrow"></i> Son ödemeler sonraki aya sarkmış
+                                        </div>
+                                    }
+                                }
+                                else
+                                {
+                                    <span class="text-muted small">Ödeme geçmişi yok</span>
                                 }
                             </td>
                             <td>

@@ -21,5 +21,11 @@ namespace ApartmanAidatTakip.Models
         public List<string> BorcluEkler { get; set; }
 
         public bool CokluBorcluMu { get; set; }
+
+        public int? OrtalamaOdemeGunu { get; set; }
+        public bool OdemeUnutulmusOlabilir { get; set; }
+        public int GecikenGunSayisi { get; set; }
+        public bool SonOdemelerGecikiyorMu { get; set; }
+        public DateTime? EnEskiBorcluDonemBaslangic { get; set; }
     }
 }
