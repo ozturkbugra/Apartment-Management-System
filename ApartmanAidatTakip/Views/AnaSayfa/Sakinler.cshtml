@@ -408,6 +408,11 @@
                         // Arama yalnızca daire no + ad soyad + durum (Ev Sahibi/Kiracı) üzerinden; telefon/TC/borç dahil değil.
                         string aramaMetni = (("" + item.DaireNo + " " + item.AdSoyad + " " + item.DaireDurum + (item.DukkanMi ? " dukkan" : " daire"))).ToLower();
 
+                        string girisToken = ApartmanAidatTakip.Helpers.DaireLinkHelper.TokenOlustur(item.DaireID, item.BinaID, item.GirisKodu);
+                        string daireLink = !string.IsNullOrEmpty(girisToken)
+                            ? Url.Action("OtoGiris", "Daire", new { t = girisToken }, Request.Url.Scheme)
+                            : "";
+
                         <tr data-search="@aramaMetni" data-tip="@(item.DukkanMi ? "dukkan" : "daire")">
                             <td>
                                 <div class="d-flex align-items-center">
@@ -478,9 +483,17 @@
                                 }
                             </td>
                             <td class="text-end">
-                                <a href="/AnaSayfa/SakinDuzenle/@item.DaireID" class="btn btn-sm btn-light text-primary border shadow-sm">
-                                    <i class="bi bi-pencil-square"></i> Düzenle
-                                </a>
+                                <div class="d-inline-flex gap-1 justify-content-end flex-wrap">
+                                    @if (!string.IsNullOrEmpty(daireLink))
+                                    {
+                                        <button type="button" class="btn btn-sm btn-outline-primary shadow-sm js-copy-link" data-link="@daireLink" data-daire="@item.DaireNo" title="Otomatik Giriş Linkini Kopyala">
+                                            <i class="bi bi-link-45deg"></i> Link Kopyala
+                                        </button>
+                                    }
+                                    <a href="/AnaSayfa/SakinDuzenle/@item.DaireID" class="btn btn-sm btn-light text-primary border shadow-sm">
+                                        <i class="bi bi-pencil-square"></i> Düzenle
+                                    </a>
+                                </div>
                             </td>
                         </tr>
                     }
@@ -677,6 +690,55 @@
             var $btn = $(this).find('button[type="submit"]');
             if ($btn.data('orig') !== undefined) {
                 $btn.prop('disabled', false).data('locked', false).html($btn.data('orig'));
+            }
+        });
+
+        // ============================================================
+        // DAİRE OTOMATİK GİRİŞ LİNKİ KOPYALAMA
+        // ============================================================
+        function fallbackCopy(text) {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+        }
+
+        $(document).on('click', '.js-copy-link', function () {
+            var $btn = $(this);
+            var link = $btn.attr('data-link') || '';
+            var daireNo = $btn.attr('data-daire') || '';
+            if (!link) return;
+
+            var kopyalandi = function () {
+                var orig = $btn.data('origHtml');
+                if (!orig) { orig = $btn.html(); $btn.data('origHtml', orig); }
+                $btn.html('<i class="bi bi-check2"></i> Kopyalandı');
+                setTimeout(function () { $btn.html(orig); }, 2000);
+
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: 'success',
+                        title: 'No ' + daireNo + ' giriş linki kopyalandı!',
+                        showConfirmButton: false,
+                        timer: 2200
+                    });
+                }
+            };
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(link).then(kopyalandi).catch(function () {
+                    fallbackCopy(link);
+                    kopyalandi();
+                });
+            } else {
+                fallbackCopy(link);
+                kopyalandi();
             }
         });
 

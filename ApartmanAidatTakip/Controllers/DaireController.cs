@@ -99,7 +99,53 @@ namespace ApartmanAidatTakip.Controllers
                 ViewBag.SeciliBina = db.Binalars.FirstOrDefault(x =>
                     x.BinaKullaniciAdi == temizBina && x.SozlesmeBitisTarihi >= simdi && x.Durum == "A");
             }
+            if (TempData["Uyari"] != null)
+            {
+                ViewBag.Uyari = TempData["Uyari"].ToString();
+            }
             return View();
+        }
+
+        public ActionResult OtoGiris(string t)
+        {
+            string ipKey = Request.UserHostAddress ?? "unknown";
+            int kalanKilit = LoginRateLimiter.KalanKilitSaniye(ipKey);
+            if (kalanKilit > 0)
+            {
+                TempData["Uyari"] = LoginRateLimiter.KilitMesaji(kalanKilit);
+                return RedirectToAction("Login", "Daire");
+            }
+
+            int daireId;
+            string sig;
+            if (!DaireLinkHelper.TryParseToken(t, out daireId, out sig))
+            {
+                LoginRateLimiter.HataKaydet(ipKey);
+                TempData["Uyari"] = "Giriş bağlantısı geçersiz. Lütfen yöneticinizden yeni bağlantı isteyin veya bilgilerinizi girin.";
+                return RedirectToAction("Login", "Daire");
+            }
+
+            DateTime simdi = DateTime.Now.Date;
+            var kayit = (from d in db.Dairelers
+                         join b in db.Binalars on d.BinaID equals b.BinaID
+                         where d.DaireID == daireId
+                               && b.Durum == "A"
+                               && b.SozlesmeBitisTarihi >= simdi
+                         select new { Daire = d, Bina = b }).FirstOrDefault();
+
+            if (kayit != null && DaireLinkHelper.TokenDogrula(kayit.Daire.DaireID, kayit.Daire.BinaID, kayit.Daire.GirisKodu, sig))
+            {
+                LoginRateLimiter.Sifirla(ipKey);
+                DaireOturumuBaslat(kayit.Daire);
+                return RedirectToAction("Index", "Daire");
+            }
+
+            LoginRateLimiter.HataKaydet(ipKey);
+            int yeniKilit = LoginRateLimiter.KalanKilitSaniye(ipKey);
+            TempData["Uyari"] = yeniKilit > 0
+                ? LoginRateLimiter.KilitMesaji(yeniKilit)
+                : "Giriş bağlantısı geçersiz veya PIN kodu değiştirilmiş. Lütfen yöneticinizden yeni bağlantı isteyin.";
+            return RedirectToAction("Login", "Daire");
         }
 
         [HttpPost]

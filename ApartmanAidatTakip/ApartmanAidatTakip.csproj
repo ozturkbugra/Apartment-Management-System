@@ -204,6 +204,7 @@
     <Compile Include="Helpers\VeriBaslangic.cs" />
     <Compile Include="Helpers\DonemTarihHelper.cs" />
     <Compile Include="Helpers\TwoFactorHelper.cs" />
+    <Compile Include="Helpers\DaireLinkHelper.cs" />
     <Compile Include="Controllers\DaireController.cs" />
     <Compile Include="Controllers\HataController.cs" />
     <Compile Include="Controllers\MakbuzController.cs" />
