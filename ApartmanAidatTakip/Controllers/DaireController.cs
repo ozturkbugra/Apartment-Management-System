@@ -96,6 +96,21 @@ namespace ApartmanAidatTakip.Controllers
             ViewBag.OdenmeyenEkler = db.Eks.Where(x => x.BinaID == binaid && x.DaireNo == b.DaireNo && x.Durum == "A").ToList();
             ViewBag.Borc = b.Borc;
 
+            var takvim = OdemeTakvimiHelper.Hazirla(
+                db,
+                binaid ?? 0,
+                DaireID,
+                b.DaireNo ?? 0,
+                odenenMakbuzlar,
+                satirlar,
+                sadeceAktifSakinDonemleri: aktifSakin != null);
+            ViewBag.AidatJson = takvim.AidatJson;
+            ViewBag.EkJson = takvim.EkJson;
+            ViewBag.OdemeJson = takvim.OdemeJson;
+            ViewBag.TakvimOzetGoster = false;
+            ViewBag.TakvimBaslik = (b.DukkanMi == true ? "Dükkan " : "Daire ") + b.DaireNo + " - " + b.AdSoyad;
+            ViewBag.TakvimDosyaPrefix = "daire-" + b.DaireNo;
+
             return View();
         }
 

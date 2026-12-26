@@ -205,6 +205,7 @@
     <Compile Include="Helpers\DonemTarihHelper.cs" />
     <Compile Include="Helpers\TwoFactorHelper.cs" />
     <Compile Include="Helpers\DaireLinkHelper.cs" />
+    <Compile Include="Helpers\OdemeTakvimiHelper.cs" />
     <Compile Include="Controllers\DaireController.cs" />
     <Compile Include="Controllers\HataController.cs" />
     <Compile Include="Controllers\MakbuzController.cs" />
@@ -844,6 +845,7 @@
     <Content Include="Views\Raporlar\DevirBakiyeleri.cshtml" />
     <Content Include="Views\AnaSayfa\DaireSorgu.cshtml" />
     <Content Include="Views\Shared\_DaireLayout.cshtml" />
+    <Content Include="Views\Shared\_OdemeTakvimi.cshtml" />
     <Content Include="Views\Daire\Login.cshtml" />
     <Content Include="Views\Daire\BinaSec.cshtml" />
     <Content Include="Views\Daire\MakbuzGor.cshtml" />

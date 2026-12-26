@@ -151,9 +151,11 @@
         { selector: '#makbuzDonemFiltreWrap', baslik: '6. Ödenen Dönem Filtresi', aciklama: 'Kutuya tıklayıp ay veya yıl yazarak (örn: 2026) istediğiniz döneme ait makbuzu kolayca seçip filtreleyebilirsiniz.' },
         { selector: '#makbuzBasTarih', baslik: '7. Tarih Aralığı & Temizleme', aciklama: 'Başlangıç ve bitiş tarihi seçerek belirli tarihler arasındaki makbuzları görebilir, yanındaki kırmızı X butonuyla tüm filtreleri sıfırlayabilirsiniz.' },
         { selector: '#makbuzGrid', baslik: '8. Makbuzu Aç & PDF İndir', aciklama: 'Her makbuz kartındaki yeşil "Makbuzu Aç" butonuyla detayı ekranda inceleyebilir, kırmızı PDF simgesine basarak indirebilirsiniz.' },
-        { selector: '.daire-pin-btn', baslik: '9. Giriş PIN Değiştir', aciklama: 'İsterseniz 4 haneli giriş PIN kodunuzu buradan güncelleyebilirsiniz. (PIN değişince eski otomatik giriş linkiniz güvenlik için yenilenir.)' },
-        { selector: '#darkModeToggle', baslik: '10. Aydınlık / Karanlık Mod', aciklama: 'Göz rahatlığınız için sağ üstteki bu butondan açık veya koyu tema arasında geçiş yapabilirsiniz.' },
-        { selector: '#sidebar', baslik: '11. Sol Menü', aciklama: 'Sol menüden Ana Sayfa ve PIN Değiştir sayfalarına hızlıca geçebilirsiniz.' }
+        { selector: '#odemeTakvimiCard', baslik: '9. Ödeme Takvimi (Renkler & Yıllar)', aciklama: 'Üstteki yıl sekmelerinden yıl seçebilirsiniz. Ay başlıkları o ayın aidat durumunu gösterir: Yeşil = Ödendi, Kırmızı = Ödenmedi, Gri = Kayıt yok.' },
+        { selector: '#calGrid', baslik: '10. Ödeme Günleri & Dönem Detayı', aciklama: 'Yeşil kutucuklar ödeme yapılan günleri gösterir. Kartın altında hangi tarihte hangi dönemin (ör. Haziran 2026 dönemi) ödendiği yazar; yeşil güne tıklayarak makbuz özetini açabilirsiniz.' },
+        { selector: '.daire-pin-btn', baslik: '11. Giriş PIN Değiştir', aciklama: 'İsterseniz 4 haneli giriş PIN kodunuzu buradan güncelleyebilirsiniz. (PIN değişince eski otomatik giriş linkiniz güvenlik için yenilenir.)' },
+        { selector: '#darkModeToggle', baslik: '12. Aydınlık / Karanlık Mod', aciklama: 'Göz rahatlığınız için sağ üstteki bu butondan açık veya koyu tema arasında geçiş yapabilirsiniz.' },
+        { selector: '#sidebar', baslik: '13. Sol Menü', aciklama: 'Sol menüden Ana Sayfa ve PIN Değiştir sayfalarına hızlıca geçebilirsiniz.' }
     ];
     turlar['/daire/index'] = turlar['/daire'];
     turlar['/daire/pindegistir'] = [
