@@ -21,7 +21,7 @@ ApartmanAidatTakip.sln
     ├── App_Start/        RouteConfig (default controller = AnaSayfa/Index), BundleConfig, FilterConfig
     ├── Controllers/      İş mantığı (bkz. backend.md)
     ├── Filters/          BinaYetkiFilter
-    ├── Helpers/          BinaCacheHelper, CookieSecurityHelper, DonemTarihHelper, LoginRateLimiter, TelefonHelper, TwoFactorHelper, VeriBaslangic
+    ├── Helpers/          BinaCacheHelper, CookieSecurityHelper, DonemTarihHelper, GecikmeZammiHelper, LoginRateLimiter, TelefonHelper, TwoFactorHelper, VeriBaslangic
     ├── Models/           EF entity'leri + DB view entity'leri (*View) + DTO'lar + Model1.edmx
     ├── Views/            Admin/ AnaSayfa/ Ayarlar/ Daire/ Hata/ Makbuz/ Raporlar/ TopluMakbuz/ Shared/
     ├── Scripts/ Content/ İstemci varlıkları (offline-guard.js vb.)

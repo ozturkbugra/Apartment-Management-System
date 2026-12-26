@@ -234,15 +234,13 @@
                 <tbody>
                     @foreach (var item in Model.Satirlar)
                     {
-                        decimal satirTutar = item.Tutar ?? 0m;
-                        toplamTutar += satirTutar;
-                        string tur = item.EkMiAidatMi == "E" ? "Demirbaş" : (item.EkMiAidatMi == "A" ? "Aidat" : item.EkMiAidatMi);
+                        toplamTutar += item.Tutar;
                         <tr>
                             <td>@satirNo</td>
                             <td>@(item.AyAdi ?? "N/A")</td>
-                            <td>@(item.YilAdi?.ToString() ?? "N/A")</td>
-                            <td>@tur</td>
-                            <td class="text-end">@satirTutar.ToString("C2", trCulture)</td>
+                            <td>@(item.YilAdi ?? "N/A")</td>
+                            <td>@item.Turu</td>
+                            <td class="text-end">@item.Tutar.ToString("C2", trCulture)</td>
                         </tr>
                         satirNo++;
                     }

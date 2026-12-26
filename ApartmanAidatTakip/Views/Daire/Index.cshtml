@@ -10,6 +10,7 @@
     string tl = "₺";
 
     var odenmeyenAidatlar = ViewBag.OdenmeyenAidatlar as List<Aidat> ?? new List<Aidat>();
+    var aidatGecikmeTutarlari = ViewBag.AidatGecikmeTutarlari as Dictionary<int, decimal> ?? new Dictionary<int, decimal>();
     var odenmeyenEkler = ViewBag.OdenmeyenEkler as List<Ek> ?? new List<Ek>();
     var odenenMakbuzlar = ViewBag.OdenenMakbuzlar as List<Makbuz> ?? new List<Makbuz>();
     var makbuzDonemleri = ViewBag.MakbuzDonemleri as Dictionary<int, List<string>> ?? new Dictionary<int, List<string>>();
@@ -385,13 +386,23 @@
             <div class="row g-2">
                 @foreach (var item in odenmeyenAidatlar)
                 {
+                    decimal gecikmeTutar = 0m;
+                    bool gecikmeliMi = aidatGecikmeTutarlari.TryGetValue(item.AidatID, out gecikmeTutar) && gecikmeTutar > 0m;
+                    decimal toplamTutar = item.AidatTutar ?? 0m;
+                    decimal anaAidat = gecikmeliMi ? toplamTutar - gecikmeTutar : toplamTutar;
                     <div class="col-12 col-sm-6 col-lg-3">
                         <div class="donem-card aidat">
                             <div class="d-flex align-items-center justify-content-between">
                                 <span class="badge bg-danger-subtle text-danger" style="font-size:0.7rem;">Aidat</span>
-                                <span class="fw-bold text-danger">@((item.AidatTutar ?? 0).ToString("N2")) @tl</span>
+                                <span class="fw-bold text-danger">@toplamTutar.ToString("N2") @tl</span>
                             </div>
                             <div class="fw-bold">@item.AidatAy @item.AidatYil</div>
+                            @if (gecikmeliMi)
+                            {
+                                <div class="small text-muted mt-1" style="font-size:0.76rem;">
+                                    Aidat: @anaAidat.ToString("N2") @tl · <span class="text-danger fw-semibold">Gecikme Zammı: +@gecikmeTutar.ToString("N2") @tl</span>
+                                </div>
+                            }
                         </div>
                     </div>
                 }

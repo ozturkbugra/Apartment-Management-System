@@ -206,6 +206,7 @@
     <Compile Include="Helpers\TwoFactorHelper.cs" />
     <Compile Include="Helpers\DaireLinkHelper.cs" />
     <Compile Include="Helpers\OdemeTakvimiHelper.cs" />
+    <Compile Include="Helpers\GecikmeZammiHelper.cs" />
     <Compile Include="Controllers\DaireController.cs" />
     <Compile Include="Controllers\HataController.cs" />
     <Compile Include="Controllers\MakbuzController.cs" />

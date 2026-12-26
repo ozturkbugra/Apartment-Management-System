@@ -92,7 +92,23 @@ namespace ApartmanAidatTakip.Controllers
                 .ToList();
             // --- YENİ MANTIK BİTİŞİ ---
 
-            ViewBag.OdenmeyenAidatlar = db.Aidats.Where(x => x.BinaID == binaid && x.DaireNo == b.DaireNo && x.Durum == "A").ToList();
+            var odenmeyenAidatlar = db.Aidats.Where(x => x.BinaID == binaid && x.DaireNo == b.DaireNo && x.Durum == "A").ToList();
+            var aidatGecikmeTutarlari = new Dictionary<int, decimal>();
+            if (!b.DukkanMi && odenmeyenAidatlar.Any(x => x.ZamEklendiMi == "E"))
+            {
+                var tanimMap = GecikmeZammiHelper.TanimHaritasiGetir(db, binaid ?? 0);
+                foreach (var a in odenmeyenAidatlar)
+                {
+                    GecikmeZammiHelper.Hesapla(a, b.DukkanMi, tanimMap, out _, out decimal gecikme);
+                    if (gecikme > 0m)
+                    {
+                        aidatGecikmeTutarlari[a.AidatID] = gecikme;
+                    }
+                }
+            }
+
+            ViewBag.OdenmeyenAidatlar = odenmeyenAidatlar;
+            ViewBag.AidatGecikmeTutarlari = aidatGecikmeTutarlari;
             ViewBag.OdenmeyenEkler = db.Eks.Where(x => x.BinaID == binaid && x.DaireNo == b.DaireNo && x.Durum == "A").ToList();
             ViewBag.Borc = b.Borc;
 
@@ -314,7 +330,7 @@ namespace ApartmanAidatTakip.Controllers
             public decimal Borc { get; set; }
             public string BorcAciklama { get; set; }
             public string OdenmeyenDonemler { get; set; }
-            public List<MakbuzSatirView> Satirlar { get; set; }
+            public List<MakbuzGosterimSatir> Satirlar { get; set; }
         }
 
         private DaireMakbuzViewModel MakbuzVerisiHazirla(int? MakbuzID)
@@ -376,7 +392,7 @@ namespace ApartmanAidatTakip.Controllers
                 Borc = daire.Borc ?? 0m,
                 BorcAciklama = borcaciklama?.BorcAciklama,
                 OdenmeyenDonemler = string.Join(", ", odenmeyenParcalari),
-                Satirlar = makbuzSatirList
+                Satirlar = GecikmeZammiHelper.MakbuzSatirlariniHazirla(db, BinaID, daire.DaireNo ?? 0, daire.DukkanMi, makbuzSatirList)
             };
         }
 
@@ -498,26 +514,13 @@ namespace ApartmanAidatTakip.Controllers
             // Table rows
             foreach (var item in makbuzSatirList)
             {
-                string ayAdi = item.AyAdi ?? "N/A"; // Provide a default value for null
-                string yilAdi = item.YilAdi?.ToString() ?? "N/A"; // Convert to string and provide a default value for null
-                string tutar = item.Tutar?.ToString("C2") ?? "0,00 ₺"; // Provide a default value for null
-                string tur = item.EkMiAidatMi;
-                if (item.EkMiAidatMi == "A")
-                {
-                    tur = "Aidat";
-                }
-                if (item.EkMiAidatMi == "E")
-                {
-                    tur = "Demirbaş";
-                }
-
                 table.AddCell(new PdfPCell(new Phrase(rowNumber.ToString(), tableFont))); // Add row number
-                table.AddCell(new PdfPCell(new Phrase(ayAdi, tableFont)));
-                table.AddCell(new PdfPCell(new Phrase(yilAdi, tableFont)));
-                table.AddCell(new PdfPCell(new Phrase(tur, tableFont)));
-                table.AddCell(new PdfPCell(new Phrase(tutar, tableFont)));
+                table.AddCell(new PdfPCell(new Phrase(item.AyAdi ?? "N/A", tableFont)));
+                table.AddCell(new PdfPCell(new Phrase(item.YilAdi ?? "N/A", tableFont)));
+                table.AddCell(new PdfPCell(new Phrase(item.Turu ?? "", tableFont)));
+                table.AddCell(new PdfPCell(new Phrase(item.Tutar.ToString("C2"), tableFont)));
 
-                totalTutar += item.Tutar ?? 0; // Sum up the total amount
+                totalTutar += item.Tutar; // Sum up the total amount
                 rowNumber++; // Increment row number
             }
 

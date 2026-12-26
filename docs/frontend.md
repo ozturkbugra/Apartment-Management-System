@@ -10,7 +10,7 @@ Bu üç listede tema `.datatable` (`simple-datatables`) **kullanılmaz** — ç�
 ## 2. Özel Ekran Etkileşimleri
 * **Sabit Gider Kartları (`Giderler.cshtml`):** 1 satırda 5 adet Card Grid; canlı arama + durum sekmeleri (`Tümü`, `Ödenenler`, `Ödenmeyenler`, `Yaklaşan/Geciken`), karttan tutar + tarih değiştirerek ödeme modalı (`SabitGiderOde`).
 * **Tarih Seçiciler (`Makbuz`, `TopluMakbuz`, `Giderler`, `Tahsilat`):** `DonemTarihAraligi` (`min`, `max`, `VarsayilanTarih`) ile sınırlı `<input type="date">` kullanılır.
-* **Daire Ödeme Durumu Takvimi (`DaireOdemeDurumu`):** Controller'dan JSON (Newtonsoft) aktarılır, mini aylık takvim JS ile çizilir.
+* **Daire Ödeme Durumu Takvimi (`Views/Shared/_OdemeTakvimi.cshtml` — `DaireOdemeDurumu` + `Daire/Index`):** Controller'dan JSON (Newtonsoft) aktarılır, mini aylık takvim JS ile çizilir. Ödeme günlerinin altında ödenen dönem(ler) (`MakbuzSatirView`) listelenir; farklı ayda ödenen aidat/demirbaşların kendi ay kartında da ödeme tarihi gösterilir. Yıl sekmelerinin yanında `html2canvas` tabanlı iki ayrı buton bulunur: **Ekran Görüntüsü Al** (`navigator.clipboard.write` ile panoya kopyalar) ve **İndir** (`daire-<no>-odeme-takvimi-<yil>.png` indirir). Daire sakin panelinde (`Daire/Index`) Ödenen Makbuzlar'ın altında yer alır ve `Scripts/sayfa-rehberi.js` içinde rehber adımları tanımlıdır.
 * **Aidat Hesaplama (`AidatHesaplama`):** Sunucu baz sayıları üretir, oran/demirbaş toggle değiştikçe JS canlı yeniden hesaplar.
 * **Aidat Tanımlama (`AidatTanimlama`):** 12 aylık ızgara; binlik ayracı (`formatThousands`), kilitli (`readonly`) aylara Toplu Doldur/Temizle dokunmaz (`.ay-tutar:not([readonly])`).
 * **Dönem İptal (`DonemIptal`):** SweetAlert çift onay; `onsubmit="return false"` ile Enter spam engelli.

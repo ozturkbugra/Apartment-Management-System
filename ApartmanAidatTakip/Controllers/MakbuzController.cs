@@ -632,7 +632,6 @@ namespace ApartmanAidatTakip.Controllers
             }
             HttpCookie userCookie = Request.Cookies["KullaniciBilgileri"];
             int BinaID = Convert.ToInt32(userCookie.Values["BinaID"]);
-            int DaireID = Convert.ToInt32(Session["DaireID"]);
 
             string kullaniciAdi = HttpUtility.UrlDecode(Request.Cookies["KullaniciBilgileri"]["KullaniciAdi"]);
             string adSoyad = HttpUtility.UrlDecode(Request.Cookies["KullaniciBilgileri"]["AdSoyad"]);
@@ -645,15 +644,18 @@ namespace ApartmanAidatTakip.Controllers
                 return RedirectToAction("Index", "Makbuz");
             }
 
-
-
-            if (DaireID == 0)
-            {
-                var makbuzsorgu = db.Makbuzs.FirstOrDefault(x => x.BinaID == BinaID && x.MakbuzID == MakbuzID);
-                DaireID = Convert.ToInt32(makbuzsorgu.DaireID);
-            }
             var makbuzsorgu1 = db.Makbuzs.FirstOrDefault(x => x.BinaID == BinaID && x.MakbuzID == MakbuzID);
+            if (makbuzsorgu1 == null || !makbuzsorgu1.DaireID.HasValue)
+            {
+                return RedirectToAction("Index", "Makbuz");
+            }
+
+            int DaireID = makbuzsorgu1.DaireID.Value;
             var daire = db.Dairelers.FirstOrDefault(x => x.DaireID == DaireID && x.BinaID == BinaID);
+            if (daire == null)
+            {
+                return RedirectToAction("Index", "Makbuz");
+            }
             var makbuzSatirList = db.MakbuzSatirViews.Where(x => x.MakbuzID == MakbuzID && x.MakbuzSatirDurum == "A" && x.DaireNo == daire.DaireNo).ToList();
 
             var makbuzz = db.Makbuzs.Where(x => x.MakbuzID == MakbuzID).FirstOrDefault();
@@ -737,29 +739,23 @@ namespace ApartmanAidatTakip.Controllers
             decimal totalTutar = 0; // Initialize the total amount
             int rowNumber = 1; // Initialize row number
 
+            var gosterimSatirlar = GecikmeZammiHelper.MakbuzSatirlariniHazirla(
+                db,
+                BinaID,
+                daire.DaireNo ?? 0,
+                daire.DukkanMi,
+                makbuzSatirList);
+
             // Table rows
-            foreach (var item in makbuzSatirList)
+            foreach (var item in gosterimSatirlar)
             {
-                string ayAdi = item.AyAdi ?? "N/A"; // Provide a default value for null
-                string yilAdi = item.YilAdi?.ToString() ?? "N/A"; // Convert to string and provide a default value for null
-                string tutar = item.Tutar?.ToString("C2") ?? "0,00 ₺"; // Provide a default value for null
-                string tur = item.EkMiAidatMi;
-                if (item.EkMiAidatMi == "A")
-                {
-                    tur = "Aidat";
-                }
-                if (item.EkMiAidatMi == "E")
-                {
-                    tur = "Demirbaş";
-                }
-
                 table.AddCell(new PdfPCell(new Phrase(rowNumber.ToString(), tableFont))); // Add row number
-                table.AddCell(new PdfPCell(new Phrase(ayAdi, tableFont)));
-                table.AddCell(new PdfPCell(new Phrase(yilAdi, tableFont)));
-                table.AddCell(new PdfPCell(new Phrase(tur, tableFont)));
-                table.AddCell(new PdfPCell(new Phrase(tutar, tableFont)));
+                table.AddCell(new PdfPCell(new Phrase(item.AyAdi ?? "N/A", tableFont)));
+                table.AddCell(new PdfPCell(new Phrase(item.YilAdi ?? "N/A", tableFont)));
+                table.AddCell(new PdfPCell(new Phrase(item.Turu ?? "", tableFont)));
+                table.AddCell(new PdfPCell(new Phrase(item.Tutar.ToString("C2"), tableFont)));
 
-                totalTutar += item.Tutar ?? 0; // Sum up the total amount
+                totalTutar += item.Tutar; // Sum up the total amount
                 rowNumber++; // Increment row number
             }
 
