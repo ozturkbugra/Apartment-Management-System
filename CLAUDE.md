@@ -21,3 +21,4 @@ Bu dosya yalnızca **kritik kuralları** ve **doküman haritasını** tutar. Tok
 - **Çok kiracılı izolasyon (`BinaID`):** Neredeyse tüm sorgular giriş yapılan binaya göre (`BinaID`) filtrelenir — yeni sorgu yazarken atlamayın.
 - **Açık tasarım + Dark mode:** Mevcut light tasarım hiç bozulmaz; dark mode ayrı katman (`html.dark-mode`) olarak eklenir (`localStorage` anahtarı `'tema'`).
 - **Controller başına DbContext:** Her controller kendi `AptVTEntities db = new AptVTEntities();` alanını açar (DI yok).
+- **Doküman Güncelleme:** Önemli yapısal veya tasarımsal bir değişiklik yapıldığında, ilgili alt doküman (`docs/mimari.md`, `docs/backend.md`, `docs/design.md`, `docs/frontend.md`) her seferinde güncellenmelidir.
