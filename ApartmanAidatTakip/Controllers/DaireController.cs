@@ -67,20 +67,29 @@ namespace ApartmanAidatTakip.Controllers
             var satirlar = makbuzIdler.Count > 0
                 ? db.MakbuzSatirViews
                     .Where(s => s.MakbuzSatirDurum == "A" && s.MakbuzID.HasValue && makbuzIdler.Contains(s.MakbuzID.Value))
+                    .OrderByDescending(s => s.MakbuzSatirID)
                     .ToList()
                 : new List<MakbuzSatirView>();
+
+            Func<MakbuzSatirView, string> donemEtiketi = s =>
+            {
+                string turEk = s.EkMiAidatMi == "E" ? " (Demirbaş)" : "";
+                return ((s.AyAdi ?? "") + " " + (s.YilAdi?.ToString() ?? "")).Trim() + turEk;
+            };
 
             var makbuzDonemleri = satirlar
                 .GroupBy(s => s.MakbuzID.Value)
                 .ToDictionary(
                     g => g.Key,
-                    g => g.Select(s =>
-                    {
-                        string turEk = s.EkMiAidatMi == "E" ? " (Demirbaş)" : "";
-                        return ((s.AyAdi ?? "") + " " + (s.YilAdi?.ToString() ?? "")).Trim() + turEk;
-                    }).Distinct().ToList()
+                    g => g.Select(donemEtiketi).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().ToList()
                 );
             ViewBag.MakbuzDonemleri = makbuzDonemleri;
+
+            ViewBag.TumOdenenDonemler = satirlar
+                .Select(donemEtiketi)
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct()
+                .ToList();
             // --- YENİ MANTIK BİTİŞİ ---
 
             ViewBag.OdenmeyenAidatlar = db.Aidats.Where(x => x.BinaID == binaid && x.DaireNo == b.DaireNo && x.Durum == "A").ToList();

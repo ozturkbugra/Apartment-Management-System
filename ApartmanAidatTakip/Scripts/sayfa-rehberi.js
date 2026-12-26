@@ -142,6 +142,23 @@
 
     turlar['/anasayfa'] = turlar['/'];
     turlar['/anasayfa/index'] = turlar['/'];
+    turlar['/daire'] = [
+        { selector: '.daire-hero', baslik: '1. Daire & Bina Özeti', aciklama: 'Hangi binada ve kaç numaralı daire/dükkanda olduğunuzu, ayrıca sakin adınızı bu üst karttan görebilirsiniz.' },
+        { selector: '.daire-borc-box', baslik: '2. Güncel Borç Durumu', aciklama: 'Toplam güncel borcunuz burada yer alır. Borcunuz yoksa yeşil "Borcunuz Yok" rozeti ve teşekkür mesajı görünür.' },
+        { selector: '.daire-stat-row', baslik: '3. Hızlı Sayaçlar', aciklama: 'Ödenmeyen aidat, ödenmeyen ek/demirbaş ve toplam ödenen makbuz sayılarınızı tek bakışta takip edebilirsiniz.' },
+        { selector: '#odenmeyenDonemlerCard', baslik: '4. Ödenmeyen Dönemler', aciklama: 'Henüz ödenmemiş aidat ve demirbaş dönemleriniz tutarlarıyla birlikte burada kartlar halinde listelenir.' },
+        { selector: '#makbuzAra', baslik: '5. Makbuz Arama', aciklama: 'Makbuz numarası, dönem adı (örn: Kasım 2026) veya tutar yazarak geçmiş ödemelerinizi anında arayabilirsiniz.' },
+        { selector: '#makbuzDonemFiltreWrap', baslik: '6. Ödenen Dönem Filtresi', aciklama: 'Kutuya tıklayıp ay veya yıl yazarak (örn: 2026) istediğiniz döneme ait makbuzu kolayca seçip filtreleyebilirsiniz.' },
+        { selector: '#makbuzBasTarih', baslik: '7. Tarih Aralığı & Temizleme', aciklama: 'Başlangıç ve bitiş tarihi seçerek belirli tarihler arasındaki makbuzları görebilir, yanındaki kırmızı X butonuyla tüm filtreleri sıfırlayabilirsiniz.' },
+        { selector: '#makbuzGrid', baslik: '8. Makbuzu Aç & PDF İndir', aciklama: 'Her makbuz kartındaki yeşil "Makbuzu Aç" butonuyla detayı ekranda inceleyebilir, kırmızı PDF simgesine basarak indirebilirsiniz.' },
+        { selector: '.daire-pin-btn', baslik: '9. Giriş PIN Değiştir', aciklama: 'İsterseniz 4 haneli giriş PIN kodunuzu buradan güncelleyebilirsiniz. (PIN değişince eski otomatik giriş linkiniz güvenlik için yenilenir.)' },
+        { selector: '#darkModeToggle', baslik: '10. Aydınlık / Karanlık Mod', aciklama: 'Göz rahatlığınız için sağ üstteki bu butondan açık veya koyu tema arasında geçiş yapabilirsiniz.' },
+        { selector: '#sidebar', baslik: '11. Sol Menü', aciklama: 'Sol menüden Ana Sayfa ve PIN Değiştir sayfalarına hızlıca geçebilirsiniz.' }
+    ];
+    turlar['/daire/index'] = turlar['/daire'];
+    turlar['/daire/pindegistir'] = [
+        { selector: 'form', baslik: '1. Yeni PIN Belirleyin', aciklama: '4 haneli yeni giriş PIN kodunuzu girip kaydedebilirsiniz. PIN değiştiğinde güvenlik için eski otomatik giriş bağlantınız geçersiz olur.' }
+    ];
 
     var aktifAdimlar = [];
     var aktifIndex = 0;

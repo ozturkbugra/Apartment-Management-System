@@ -17,11 +17,10 @@
     bool dukkanMi = ViewBag.DukkanMi != null && (bool)ViewBag.DukkanMi;
     int toplamBorcluAdet = odenmeyenAidatlar.Count + odenmeyenEkler.Count;
 
-    var tumOdenenDonemler = makbuzDonemleri.Values
+    var tumOdenenDonemler = ViewBag.TumOdenenDonemler as List<string> ?? makbuzDonemleri.Values
         .SelectMany(x => x)
         .Where(x => !string.IsNullOrWhiteSpace(x))
         .Distinct()
-        .OrderBy(x => x)
         .ToList();
 }
 
@@ -313,6 +312,9 @@
                     <i class="bi @(dukkanMi ? "bi-shop" : "bi-house-door-fill")"></i>
                     @(dukkanMi ? "Dükkan No:" : "Daire No:") @Session["DaireNo"]
                 </span>
+                <button type="button" id="btnSayfaRehberi" class="btn btn-sm btn-outline-light rounded-pill px-3" title="Bu Sayfa Nasıl Çalışır?">
+                    <i class="bi bi-question-circle me-1"></i>Nasıl Kullanılır?
+                </button>
                 <button type="button" class="btn btn-sm daire-pin-btn rounded-pill px-3" data-bs-toggle="modal" data-bs-target="#pinModal">
                     <i class="bi bi-key-fill me-1"></i>PIN Değiştir
                 </button>
@@ -326,9 +328,14 @@
             </div>
             @if (borc <= 0)
             {
-                <span class="badge bg-success px-3 py-2 rounded-pill fs-6">
-                    <i class="bi bi-check-circle-fill me-1"></i>Borcunuz Yok
-                </span>
+                <div class="text-end">
+                    <span class="badge bg-success px-3 py-2 rounded-pill fs-6">
+                        <i class="bi bi-check-circle-fill me-1"></i>Borcunuz Yok
+                    </span>
+                    <div class="small mt-1 fw-medium" style="color: #dcfce7;">
+                        Borcunuzu ödediğiniz için teşekkürler!
+                    </div>
+                </div>
             }
             else
             {
@@ -356,7 +363,7 @@
     </div>
 
     <!-- Ödenmeyen Dönemler (PC'de 4 yan yana, mobilde alt alta) -->
-    <div class="daire-section-card">
+    <div class="daire-section-card" id="odenmeyenDonemlerCard">
         <div class="daire-section-title">
             <span><i class="bi bi-hourglass-split text-danger me-2"></i>Ödenmeyen Dönemler</span>
             @if (toplamBorcluAdet > 0)
@@ -369,6 +376,7 @@
         {
             <div class="text-center py-3 text-muted small">
                 <i class="bi bi-check2-circle fs-3 text-success d-block mb-1"></i>
+                <div class="fw-semibold text-success mb-1">Borcunuzu ödediğiniz için teşekkürler!</div>
                 Ödenmemiş dönem borcunuz bulunmamaktadır.
             </div>
         }
@@ -425,7 +433,7 @@
                     <label class="form-label small text-muted mb-1">Ara (Makbuz No, Dönem, Tutar)</label>
                     <input type="text" id="makbuzAra" class="form-control form-control-sm" placeholder="🔍 Örn: 1376 veya Kasım 2026..." />
                 </div>
-                <div class="col-12 col-sm-6 col-md-3">
+                <div class="col-12 col-sm-6 col-md-3" id="makbuzDonemFiltreWrap">
                     <label class="form-label small text-muted mb-1">Ödenen Dönem</label>
                     <select id="makbuzDonemFiltre" class="form-select form-select-sm">
                         <option value="">Tüm Dönemler</option>
@@ -544,6 +552,17 @@
 
 <script>
     $(function () {
+        if ($.fn.select2) {
+            $('#makbuzDonemFiltre').select2({
+                width: '100%',
+                placeholder: 'Tüm Dönemler',
+                allowClear: true,
+                language: {
+                    noResults: function () { return 'Dönem bulunamadı'; }
+                }
+            });
+        }
+
         var $cols = $('.makbuz-card-col');
         if ($cols.length === 0) return;
 
@@ -637,7 +656,7 @@
         });
         $('#makbuzFiltreTemizle').on('click', function () {
             $('#makbuzAra').val('');
-            $('#makbuzDonemFiltre').val('');
+            $('#makbuzDonemFiltre').val('').trigger('change.select2');
             $('#makbuzBasTarih').val('');
             $('#makbuzBitTarih').val('');
             applyFilters();
